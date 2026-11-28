@@ -46,7 +46,7 @@ Evidence below applies to the RC.3 Preview built from `75549a83413b247824096925f
 | A02 | Partial | Name was initially absent in the RC.3 preview. Steve re-entered it and passed the retest. Remaining coverage includes cookie reset. |
 | A03/A04 | Partial | Steve added Brokeback Mountain and saw all three ratings. He also confirmed expected ratings, years and types on the reviewed entries, including The Matrix. Full provider field comparison remains open. |
 | A05/A14 | A05 Pass | Steve verified Show More and Show Less on RC.3 on November 28, 2026. Steve previously confirmed newest-first display, and the live API returned 13 entries in descending creation-time order. |
-| A06 | Partial | RC.2 sequential duplicate check passed. RC.3 database has zero duplicate canonical title groups. Repeat and concurrent submissions on RC.3 remain open. |
+| A06 | Sequential pass | Steve verified that adding Brokeback Mountain (2005) again was rejected in RC.3 Preview on November 28, 2026. The earlier RC.3 database check found zero duplicate canonical title groups. Concurrent submissions from two devices remain open. |
 | A08 | Partial | RC.2 cancel and confirm checks passed. RC.3 shared removal and missing-ID behavior remain open. |
 | A09/A18 | Partial | Steve saw the small Safari icon and verified the queue on iPad. The live manifest serves the custom 192 and 512 px icon paths. Fresh Home Screen install and standalone launch on iPhone and iPad remain open. |
 | A12 | Pass (queue persistence) | Preview API returned the retained 13 entries on November 28. Credential checks are documented in VALIDATION.md. |
