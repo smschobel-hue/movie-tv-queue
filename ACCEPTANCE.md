@@ -47,7 +47,7 @@ Evidence below applies to the RC.3 Preview built from `75549a83413b247824096925f
 | A03/A04 | Partial | Steve added Brokeback Mountain and saw all three ratings. He also confirmed expected ratings, years and types on the reviewed entries, including The Matrix. Full provider field comparison remains open. |
 | A05/A14 | A05 Pass | Steve verified Show More and Show Less on RC.3 on November 28, 2026. Steve previously confirmed newest-first display, and the live API returned 13 entries in descending creation-time order. |
 | A06 | Pass | On November 28, 2026, Steve verified that RC.3 Preview rejected a second sequential add of Brokeback Mountain (2005). In the two-device test, one submission added the title and the other was rejected as an existing duplicate. |
-| A08 | Partial | RC.2 cancel and confirm checks passed. RC.3 shared removal and missing-ID behavior remain open. |
+| A08 | UI pass | On November 28, 2026, Steve verified in RC.3 Preview that Cancel kept the test title, confirmed Remove deleted it, and the title was absent on the second device after refresh. Missing-ID API behavior remains open for live verification. |
 | A09/A18 | Partial | Steve saw the small Safari icon and verified the queue on iPad. The live manifest serves the custom 192 and 512 px icon paths. Fresh Home Screen install and standalone launch on iPhone and iPad remain open. |
 | A12 | Pass (queue persistence) | Preview API returned the retained 13 entries on November 28. Credential checks are documented in VALIDATION.md. |
 | A13 | Partial | The RC.3 branch tip matched the ready preview when checked. Production still served the earlier main commit. |
