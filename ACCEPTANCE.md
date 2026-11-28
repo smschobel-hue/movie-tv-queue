@@ -55,4 +55,10 @@ Evidence below applies to the RC.3 Preview built from `75549a83413b247824096925f
 | A17 | Partial | Steve verified sampled enriched entries against expected ratings, years and types. Complete before/after and retry evidence was unavailable in this review. |
 | A19 | Partial | Live queue has TMDB score and vote count on all 13 entries. Steve confirmed the separate TMDB display. Edge cases are covered in the implementation validation. |
 
+### Title search observation — November 28, 2026
+
+- Add-title search (A03, FR-010/FR-011): Steve reported that entering `Around the World in 80 Days (1956)` returned no results. Searching for `Around the World in 80 Days` returned selectable versions, including 1956. Retain as an open search usability issue for title queries that include a parenthesized year.
+- Duplicate protection (A06, FR-007): Selecting the 1956 result correctly reported that it was already in the queue.
+- Saved-queue search (A07, FR-021) remains open. The reported flow returned selectable titles and attempted an add.
+
 A07, A10, A11 and A15 retain their existing test definitions. Record any additional RC.3 live evidence against these cases before closing them.
