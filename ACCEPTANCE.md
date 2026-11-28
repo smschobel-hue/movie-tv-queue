@@ -35,3 +35,24 @@ Preserve A01–A15. User-confirmed RC.2 partial passes: A02 name persistence, A1
 | A19 | TMDB score/count persist independently from IMDb/RT. UI labels TMDB x.x/10 plus votes. Test positive votes, zero score, zero votes, null/legacy values, bad provider numbers, and additive migration rerun/data preservation. Existing rows stay null until authorized enrichment. | FR-023, TR-002; RC2-ENH-001 |
 
 Prioritize remaining A05 (>5 Show More/Less), A06 sequential/concurrent duplicate and A08 cancel/confirm shared deletion checks before release acceptance. No live tests or production release are approved by this file.
+
+## RC.3 live acceptance status — November 28, 2026
+
+Evidence below applies to the RC.3 Preview built from `75549a83413b247824096925f279ec6917326a64` and the isolated Neon branch `preview-v1-rc3` (`br-jolly-block-awtflt20`). Earlier setup notes above and in the implementation plan describe the original baseline.
+
+| Test | Status | Evidence or remaining check |
+|---|---|---|
+| A01 | Partial | RC.3 migration was applied to the isolated branch after the 11-entry, 3-profile baseline was copied and a recovery branch was created. Live rerun remains unverified. |
+| A02 | Partial | Name was initially absent in the RC.3 preview. Steve re-entered it and passed the retest. Remaining coverage includes cookie reset. |
+| A03/A04 | Partial | Steve added Brokeback Mountain and saw all three ratings. He also confirmed expected ratings, years and types on the reviewed entries, including The Matrix. Full provider field comparison remains open. |
+| A05/A14 | Partial | Steve confirmed Show More and newest-first display. Live API returned 13 entries in descending creation-time order. Show Less on RC.3 remains open. |
+| A06 | Partial | RC.2 sequential duplicate check passed. RC.3 database has zero duplicate canonical title groups. Repeat and concurrent submissions on RC.3 remain open. |
+| A08 | Partial | RC.2 cancel and confirm checks passed. RC.3 shared removal and missing-ID behavior remain open. |
+| A09/A18 | Partial | Steve saw the small Safari icon and verified the queue on iPad. The live manifest serves the custom 192 and 512 px icon paths. Fresh Home Screen install and standalone launch on iPhone and iPad remain open. |
+| A12 | Pass (queue persistence) | Preview API returned the retained 13 entries on November 28. Credential checks are documented in VALIDATION.md. |
+| A13 | Partial | The RC.3 branch tip matched the ready preview when checked. Production still served the earlier main commit. |
+| A16 | Partial | Live queue has 12 IMDb and 6 Rotten Tomatoes ratings. Brokeback Mountain has IMDb 7.7 and Rotten Tomatoes 88%. Live diagnostic cases remain open. |
+| A17 | Partial | Steve verified sampled enriched entries against expected ratings, years and types. Complete before/after and retry evidence was unavailable in this review. |
+| A19 | Partial | Live queue has TMDB score and vote count on all 13 entries. Steve confirmed the separate TMDB display. Edge cases are covered in the implementation validation. |
+
+A07, A10, A11 and A15 retain their existing test definitions. Record any additional RC.3 live evidence against these cases before closing them.
