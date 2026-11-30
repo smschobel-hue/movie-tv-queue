@@ -62,3 +62,7 @@ Evidence below applies to the RC.3 Preview built from `75549a83413b247824096925f
 - Saved-queue search (A07, FR-021) remains open. The reported flow returned selectable titles and attempted an add.
 
 A07, A10, A11 and A15 retain their existing test definitions. Record any additional RC.3 live evidence against these cases before closing them.
+
+### App Library launch — November 30, 2026
+
+- A09/A18 (TR-005, TR-006): Steve confirmed that the installed Movie TV Queue icon was visible in App Library and opened the RC.3 queue directly. The initial display showed the newest five of 12 entries. App Library launch passed. Custom artwork appearance and separate iPhone/iPad install coverage remain unverified.
