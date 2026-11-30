@@ -75,4 +75,4 @@ A07, A10, A11 and A15 retain their existing test definitions. Record any additio
 
 ### Saved-queue search retest — November 30, 2026
 
-- A07 (FR-021), partial pass: Steve confirmed that Search saved titles showed the saved Outer Banks entry from beyond the newest five. Clearing the search restored the default newest-five queue view. The no-match message remains to be verified.
+- A07 (FR-021), pass: Steve confirmed that Search saved titles showed the saved Outer Banks entry from beyond the newest five. Clearing the search restored the default newest-five queue view. Steve then confirmed that an unmatched search displayed “No matches found” and clearing it restored the newest-first queue.
