@@ -132,7 +132,8 @@ export default function Home() {
     });
   }
 
-  const filteredQueue = queue.filter((item) => item.title.toLocaleLowerCase().includes(savedSearch.trim().toLocaleLowerCase()));
+  const savedSearchTerm = savedSearch.trim().toLocaleLowerCase();
+  const filteredQueue = queue.filter((item) => item.title.toLocaleLowerCase().includes(savedSearchTerm));
   const displayedQueue = showAll ? filteredQueue : filteredQueue.slice(0, 5);
   const inputStyle = { width: "100%", boxSizing: "border-box", padding: 12, fontSize: 16 };
   const buttonStyle = { padding: "12px 20px", fontSize: 16, cursor: "pointer" };
@@ -175,7 +176,7 @@ export default function Home() {
       <p>Titles remain until a user removes them. Removals apply to everyone. The list refreshes every 30 seconds.</p>
       <label htmlFor="saved-search" style={{ display: "block", fontWeight: "bold", marginBottom: 6 }}>Search saved titles</label>
       <input id="saved-search" type="search" value={savedSearch} onChange={(event) => { setSavedSearch(event.target.value); setShowAll(false); }} placeholder="Find a title in the entire queue" style={inputStyle} />
-      <p role="status">Showing {displayedQueue.length} of {filteredQueue.length} {savedSearch.trim() ? "matching titles" : "saved titles"}.</p>
+      <p role="status">Showing {displayedQueue.length} of {filteredQueue.length} {savedSearchTerm ? "matching titles" : "saved titles"}.</p>
       {displayedQueue.length === 0 ? <p>{queue.length ? "No saved titles match your search." : "No titles have been added yet."}</p> : displayedQueue.map((item, index) => {
         const year = field(item, "release_year", "year");
         const cast = field(item, "cast_members", "cast");
@@ -184,7 +185,7 @@ export default function Home() {
         const tmdbVotes = Number(item.tmdb_vote_count);
         return (
           <article key={item.id || `${item.title}-${index}`} style={{ border: "1px solid #ddd", borderRadius: 10, padding: 16, marginBottom: 14 }}>
-            <h3 style={{ marginTop: 0 }}>{item.title}{year ? ` (${year})` : ""}</h3>
+            <h3 style={{ marginTop: 0 }}>{!savedSearchTerm && `${index + 1}. `}{item.title}{year ? ` (${year})` : ""}</h3>
             <p><strong>Type:</strong> {showValue(item.type)}</p>
             <p><strong>Streaming (US subscription):</strong> {showValue(field(item, "streaming_service", "streamingService"))}</p>
             <p><strong>TMDB:</strong> {item.tmdb_rating == null || !Number.isFinite(tmdbScore) || tmdbScore < 0 || tmdbScore > 10 || !Number.isSafeInteger(tmdbVotes) || tmdbVotes <= 0 ? "Not available" : `${tmdbScore.toFixed(1)}/10 · ${tmdbVotes.toLocaleString()} votes`}</p>
