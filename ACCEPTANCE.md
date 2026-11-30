@@ -72,3 +72,7 @@ A07, A10, A11 and A15 retain their existing test definitions. Record any additio
 - A06 (FR-007): Steve searched for Outer Banks through the add-title flow. It showed candidate titles and reported that the selected title was already in the queue. The saved entry was near the end of the queue and stayed out of view.
 - Requested enhancement: When the add-title flow detects a duplicate, reveal the exact saved entry, even when it is beyond the first five. Keep the duplicate message and prevent a second row from being added.
 - A07 (FR-021) remains open. Retest using the separate Search saved titles field.
+
+### Saved-queue search retest — November 30, 2026
+
+- A07 (FR-021), partial pass: Steve confirmed that Search saved titles showed the saved Outer Banks entry from beyond the newest five. Clearing the search restored the default newest-five queue view. The no-match message remains to be verified.
