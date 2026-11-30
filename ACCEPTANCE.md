@@ -80,3 +80,8 @@ A07, A10, A11 and A15 retain their existing test definitions. Record any additio
 ### Input validation — November 30, 2026
 
 - A10 (TR-008), partial pass: Steve confirmed that submitting a blank add-title search prompted for text entry. The newest-first display and saved queue entries stayed unchanged. Steve also confirmed that pasting a 253-character title kept the first 250 characters and truncated the trailing marker, with no visible change to the queue. Steve confirmed that the long paste in Enter your name ended in 7890 without the trailing marker, and then reentered his saved name. Blank name input, malformed API requests, and outage messages remain open.
+
+### Saved-name restart retest — November 30, 2026
+
+- A02 (FR-002): Steve confirmed his name reappeared after saving it and reopening the app. This passes the restart check.
+- A10 (TR-008): Steve cleared the name field and tapped Save name, then reentered and saved his usual name. The validation message and the saved name immediately after the blank attempt were not observed. The RC.3 handler rejects blank input before sending a profile update.
