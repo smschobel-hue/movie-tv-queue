@@ -76,3 +76,7 @@ A07, A10, A11 and A15 retain their existing test definitions. Record any additio
 ### Saved-queue search retest — November 30, 2026
 
 - A07 (FR-021), pass: Steve confirmed that Search saved titles showed the saved Outer Banks entry from beyond the newest five. Clearing the search restored the default newest-five queue view. Steve then confirmed that an unmatched search displayed “No matches found” and clearing it restored the newest-first queue.
+
+### Input validation — November 30, 2026
+
+- A10 (TR-008), partial pass: Steve confirmed that submitting a blank add-title search prompted for text entry. The newest-first display and saved queue entries stayed unchanged. Remaining A10 checks include long input, malformed API requests, and outage messages.
