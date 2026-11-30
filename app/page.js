@@ -180,20 +180,28 @@ export default function Home() {
       {displayedQueue.length === 0 ? <p>{queue.length ? "No saved titles match your search." : "No titles have been added yet."}</p> : displayedQueue.map((item, index) => {
         const year = field(item, "release_year", "year");
         const cast = field(item, "cast_members", "cast");
+        const imdb = field(item, "imdb_rating", "imdbRating");
         const rt = field(item, "rotten_tomatoes_rating", "rottenTomatoesRating");
         const tmdbScore = Number(item.tmdb_rating);
         const tmdbVotes = Number(item.tmdb_vote_count);
+        const hasTmdbRating = item.tmdb_rating != null && Number.isFinite(tmdbScore)
+          && tmdbScore >= 0 && tmdbScore <= 10 && Number.isSafeInteger(tmdbVotes) && tmdbVotes > 0;
+        const ratings = [
+          imdb == null || imdb === "" ? null : `IMDb ${imdb}`,
+          rt == null || rt === "" ? null : `RT ${rt}%`,
+          hasTmdbRating ? `TMDB ${tmdbScore.toFixed(1)}` : null,
+        ].filter(Boolean).join(" · ");
         return (
           <article key={item.id || `${item.title}-${index}`} style={{ border: "1px solid #ddd", borderRadius: 10, padding: 16, marginBottom: 14 }}>
             <h3 style={{ marginTop: 0 }}>{!savedSearchTerm && `${index + 1}. `}{item.title}{year ? ` (${year})` : ""}</h3>
+            {ratings && <p>{ratings}</p>}
             <p><strong>Type:</strong> {showValue(item.type)}</p>
             <p><strong>Streaming (US subscription):</strong> {showValue(field(item, "streaming_service", "streamingService"))}</p>
-            <p><strong>TMDB:</strong> {item.tmdb_rating == null || !Number.isFinite(tmdbScore) || tmdbScore < 0 || tmdbScore > 10 || !Number.isSafeInteger(tmdbVotes) || tmdbVotes <= 0 ? "Not available" : `${tmdbScore.toFixed(1)}/10 · ${tmdbVotes.toLocaleString()} votes`}</p>
-            <p><strong>IMDb:</strong> {showValue(field(item, "imdb_rating", "imdbRating"))}</p>
-            <p><strong>Rotten Tomatoes:</strong> {rt === null ? "Not available" : `${rt}%`}</p>
             <p><strong>Cast:</strong> {showValue(Array.isArray(cast) ? cast.join(", ") : cast)}</p>
-            <p style={{ marginBottom: 0 }}><strong>Added by:</strong> {showValue(field(item, "added_by", "addedBy"))}</p>
-            <p><strong>Added:</strong> {item.created_at ? new Date(item.created_at).toLocaleString() : "Not available"}</p>
+            <p>
+              <strong>Added by:</strong> {showValue(field(item, "added_by", "addedBy"))}
+              {item.created_at && ` · ${new Date(item.created_at).toLocaleString()}`}
+            </p>
             <button type="button" disabled={loading} onClick={() => removeTitle(item)} style={buttonStyle}>Remove</button>
           </article>
         );
