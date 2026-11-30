@@ -66,3 +66,9 @@ A07, A10, A11 and A15 retain their existing test definitions. Record any additio
 ### App Library launch — November 30, 2026
 
 - A09/A18 (TR-005, TR-006): Steve confirmed that the installed Movie TV Queue icon was visible in App Library and opened the RC.3 queue directly. The initial display showed the newest five of 12 entries. App Library launch passed. Custom artwork appearance and separate iPhone/iPad install coverage remain unverified.
+
+### Duplicate-title navigation request — November 30, 2026
+
+- A06 (FR-007): Steve searched for Outer Banks through the add-title flow. It showed candidate titles and reported that the selected title was already in the queue. The saved entry was near the end of the queue and stayed out of view.
+- Requested enhancement: When the add-title flow detects a duplicate, reveal the exact saved entry, even when it is beyond the first five. Keep the duplicate message and prevent a second row from being added.
+- A07 (FR-021) remains open. Retest using the separate Search saved titles field.
