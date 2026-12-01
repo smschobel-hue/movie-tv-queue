@@ -22,9 +22,8 @@ const ratings = new vm.SourceTextModule(await readFile(new URL('../lib/ratings.m
 await ratings.link(() => {throw Error('Unexpected ratings import');});
 await api.link((specifier) => { if(specifier==='../../../lib/ratings.mjs') return ratings; assert.equal(specifier,'../../../lib/db'); return db; });
 await api.evaluate();
-const {GET,POST,DELETE} = api.namespace;
+const {GET,POST,PATCH,DELETE} = api.namespace;
 const req = (body, origin='https://queue.example') => new Request('https://queue.example/api/queue',{method:'POST',headers:{origin,'Content-Type':'application/json'},body:JSON.stringify(body)});
-assert.equal(api.namespace.PATCH, undefined, 'watched mutation endpoint is absent');
 let count=0;
 async function test(name, fn) { await fn(); count++; console.log('PASS', name); }
 await test('GET returns shared rows in deterministic newest-first order',async()=>{queryResult=[{id:2},{id:1}]; assert.equal((await GET()).status,200); assert.match(sqlCalls.at(-1).text,/created_at DESC NULLS LAST, id DESC/);});
@@ -45,6 +44,26 @@ await test('optional comments validate and bind only on insertion', async () => 
    assert.equal((await POST(req({...request, comment}))).status, 201);
    assert.equal(sqlCalls.at(-1).values.at(-1), expected);
  }
+});
+await test('existing comments can be added, edited, or cleared without modifying other fields', async () => {
+ for (const [draft, comment] of [[' New note ', 'New note'], ['Edited note', 'Edited note'], [' ', null]]) {
+   queryResult = [{id:3, comment}];
+   const response = await PATCH(req({id:'3', comment:draft}));
+   assert.equal(response.status, 200);
+   assert.deepEqual(await response.json(), {id:3, comment});
+   assert.match(sqlCalls.at(-1).text, /UPDATE queue SET comment = \? WHERE id = \? RETURNING id, comment/);
+   assert.deepEqual(sqlCalls.at(-1).values, [comment, '3']);
+ }
+});
+await test('comment updates reject invalid, missing, and cross-origin requests', async () => {
+ const before = sqlCalls.length;
+ for (const body of [{id:'3'}, {id:'3',comment:null}, {id:'3',comment:'x'.repeat(501)}, {id:'invalid',comment:''}]) {
+   assert.equal((await PATCH(req(body))).status, 400);
+ }
+ assert.equal((await PATCH(req({id:'3',comment:''}, 'https://other.example'))).status, 403);
+ assert.equal(sqlCalls.length, before);
+ queryResult = [];
+ assert.equal((await PATCH(req({id:'3',comment:''}))).status, 404);
 });
 await test('duplicate yields 409',async()=>{queryResult=[];assert.equal((await POST(req({title:'Test',addedBy:'Steve',tmdbId:42,mediaType:'movie'}))).status,409);});
 await test('invalid ID rejected before SQL',async()=>assert.equal((await DELETE(req({id:'1; DROP TABLE queue'}))).status,400));

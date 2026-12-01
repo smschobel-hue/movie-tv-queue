@@ -86,3 +86,4 @@ Original app/Icon.png remains byte-for-byte unchanged. New files are derivatives
 | ENH-002 | Optional 500-character comment, cleared after successful addition | API validation and migration checks; verify search, duplicate retry, successful add, and blank comment |
 | ENH-005 | Numbered newest-first titles with wrapping and 44px buttons | Queue-position regression; verify wrapping and touch targets on phone |
 | ENH-006–009 | Tap to open compact details, tap again to close, one open at a time | Component regression; verify ratings, attribution, comments, and removal inside expanded rows |
+| ENH-010 | From an expanded movie or TV entry, add or edit its shared optional comment. Limit comments to 500 characters. Saving a blank comment clears it. Cancel discards the draft. Saving changes only the comment and preserves queue position. | API and component regression; verify add, edit, cancel, and clear on an existing entry in the isolated preview |

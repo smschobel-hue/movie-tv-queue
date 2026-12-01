@@ -29,4 +29,4 @@ RC.4 scope: GitHub issue #1. See REQUIREMENTS.md for traceability.
 - Database migration order: `001_v1.sql`, `002_rc3_ratings.sql`, `003_rc4_comment.sql`. For an existing RC.3 database, apply only migration 003.
 - Isolated Neon branch: `preview-v1-rc4` (`br-hidden-scene-awj3elhb`). Migration 003 preserved all six copied queue entries.
 - The comment migration is additive. If rolling back the app, retain the column and its data. RC.3 does not require the column for writes.
-- Local validation: 53 automated checks passed and the optimized Next.js build succeeded. Preview configuration and user acceptance are pending.
+- Local validation: 56 automated checks passed and the optimized Next.js build succeeded. Preview configuration and user acceptance are pending.

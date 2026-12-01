@@ -15,6 +15,10 @@ export const dynamic = "force-dynamic";
 
 const TMDB_BASE = "https://api.themoviedb.org/3";
 
+function isValidComment(comment) {
+  return typeof comment === "string" && comment.length <= 500;
+}
+
 function errorResponse(message, status) {
   return Response.json({ error: message }, { status });
 }
@@ -75,7 +79,7 @@ export async function POST(request) {
     if (!title || !addedBy) return errorResponse("Name and title are required", 400);
     if (title.length > 250 || addedBy.length > 100) return errorResponse("Name or title is too long", 400);
 
-    if (body.comment != null && (typeof body.comment !== "string" || body.comment.length > 500)) {
+    if (body.comment != null && !isValidComment(body.comment)) {
       return errorResponse("Comment must be text of 500 characters or fewer", 400);
     }
     const comment = body.comment?.trim() || null;
@@ -155,3 +159,25 @@ async function removeEntry(request) {
   }
 }
 export async function DELETE(request) { return removeEntry(request); }
+
+
+export async function PATCH(request) {
+  if (!sameOrigin(request)) return errorResponse("Request origin rejected", 403);
+  let body;
+  try { body = await request.json(); } catch { return errorResponse("Invalid JSON", 400); }
+  const id = String(body?.id ?? "");
+  if (!/^[1-9]\d{0,18}$/.test(id)) return errorResponse("Invalid title ID", 400);
+  if (!isValidComment(body.comment)) {
+    return errorResponse("Comment must be text of 500 characters or fewer", 400);
+  }
+
+  try {
+    const comment = body.comment.trim() || null;
+    const rows = await sql`UPDATE queue SET comment = ${comment} WHERE id = ${id} RETURNING id, comment`;
+    if (!rows.length) return errorResponse("Title not found", 404);
+    return Response.json(rows[0]);
+  } catch (error) {
+    console.error("Queue comment update failed:", error);
+    return errorResponse("Unable to save the comment", 500);
+  }
+}

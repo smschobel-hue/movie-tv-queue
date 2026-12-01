@@ -3,6 +3,7 @@
 - Order the compact entry form by title, optional comment, then saved name.
 - Show numbered titles in a compact queue with single-entry expansion.
 - Preserve prior queue entries with an additive, nullable comment column.
+- ENH-010: Add, edit, or clear comments on existing queue entries from their expanded details.
 
 # Release history
 

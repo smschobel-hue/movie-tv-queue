@@ -106,3 +106,46 @@ test('queue positions continue through Show More and return after saved search',
  assert.deepEqual(headings(), expected.slice(0, 5));
  await act(async () => tree.unmount());
 });
+
+test('an existing entry supports add, edit, cancel and clear without changing its position', async () => {
+ const rows = [{id:2,title:'Latest'}, {id:1,title:'Existing',created_at:'2026-11-01T12:00:00Z'}];
+ const patches = [];
+ globalThis.fetch = async (url, options) => {
+  if (url === '/api/profile') return Response.json({name:'Steve'});
+  if (options?.method !== 'PATCH') return Response.json(rows);
+  const patch = JSON.parse(options.body);
+  patches.push(patch);
+  return Response.json({id:1, comment:patch.comment.trim() || null});
+ };
+ let tree;
+ await act(async () => { tree = TestRenderer.create(React.createElement(Home)); });
+ const article = tree.root.findAllByType('article')[1];
+ const row = article.findByType('h3').findByType('button');
+ const button = label => article.findAllByType('button').find(candidate => candidate.children.includes(label));
+ const click = label => act(async () => button(label).props.onClick());
+ const edit = value => act(async () => article.findByType('textarea').props.onChange({target:{value}}));
+ const save = () => act(async () => article.findByType('form').props.onSubmit({preventDefault(){}}));
+ await act(async () => row.props.onClick());
+ await click('Add comment');
+ await edit('First note');
+ await save();
+ assert.ok(button('Edit comment'));
+ assert.match(JSON.stringify(tree.toJSON()), /First note/);
+ await click('Edit comment');
+ assert.equal(article.findByType('textarea').props.value, 'First note');
+ await edit('Canceled draft');
+ await click('Cancel');
+ assert.equal(patches.length, 1);
+ await click('Edit comment');
+ await edit('Revised note');
+ await save();
+ assert.match(JSON.stringify(tree.toJSON()), /Revised note/);
+ await click('Edit comment');
+ await edit('');
+ await save();
+ assert.ok(button('Add comment'));
+ assert.ok(!JSON.stringify(tree.toJSON()).includes('Revised note'));
+ assert.equal(row.children.join(''), '2. Existing');
+ assert.deepEqual(patches, ['First note', 'Revised note', ''].map(comment => ({id:'1',comment})));
+ await act(async () => tree.unmount());
+});

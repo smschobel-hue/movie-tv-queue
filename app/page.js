@@ -1,4 +1,4 @@
-/* v1.0.0-rc.4 — Compact queue and optional comments (ENH-001–009). */
+/* v1.0.0-rc.4 — Compact queue and optional comments (ENH-001–010). */
 /* v1.0.0-rc.3 — 2026-11-02: approved ratings, diagnostics, enrichment and custom icons. */
 /*
  * Movie & TV Queue — v1.0.0-rc.2 — 2026-10-30
@@ -16,6 +16,8 @@ export default function Home() {
   const [title, setTitle] = useState("");
   const [comment, setComment] = useState("");
   const [expandedId, setExpandedId] = useState(null);
+  const [commentDraft, setCommentDraft] = useState(null);
+  const [commentStatus, setCommentStatus] = useState("");
   const [queue, setQueue] = useState([]);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
@@ -70,6 +72,34 @@ export default function Home() {
     setNameStatus("");
   }
 
+  function openEntry(id) {
+    setExpandedId(id);
+    setCommentDraft(null);
+    setCommentStatus("");
+  }
+
+  async function saveComment(event, item) {
+    event.preventDefault();
+    setLoading(true);
+    setCommentStatus("");
+    try {
+      const response = await fetch("/api/queue", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: String(item.id), comment: commentDraft }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Unable to save the comment");
+      setQueue((entries) => entries.map((entry) => entry.id === item.id ? { ...entry, comment: data.comment } : entry));
+      setCommentDraft(null);
+      setCommentStatus("Comment saved.");
+    } catch (error) {
+      setCommentStatus(error.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
   async function removeTitle(item) {
     if (!window.confirm(`Remove "${item.title}" from everyone's queue?`)) return;
     setLoading(true);
@@ -83,7 +113,7 @@ export default function Home() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Unable to update title");
       await loadQueue();
-      setExpandedId(null);
+      openEntry(null);
       setMessage("Title removed.");
     } catch (error) { setMessage(error.message); }
     finally { setLoading(false); }
@@ -108,7 +138,7 @@ export default function Home() {
       setMatches([]);
       setTitle("");
       setComment("");
-      setExpandedId(null);
+      openEntry(null);
       setShowAll(false);
       setMessage("Added successfully.");
       await loadQueue();
@@ -184,7 +214,7 @@ export default function Home() {
       <h2>Queue</h2>
       <p>Titles remain until a user removes them. Removals apply to everyone. The list refreshes every 30 seconds.</p>
       <label htmlFor="saved-search" style={{ display: "block", fontWeight: "bold", marginBottom: 6 }}>Search saved titles</label>
-      <input id="saved-search" type="search" value={savedSearch} onChange={(event) => { setSavedSearch(event.target.value); setShowAll(false); setExpandedId(null); }} placeholder="Find a title in the entire queue" style={inputStyle} />
+      <input id="saved-search" type="search" disabled={loading} value={savedSearch} onChange={(event) => { setSavedSearch(event.target.value); setShowAll(false); openEntry(null); }} placeholder="Find a title in the entire queue" style={inputStyle} />
       <p role="status">Showing {displayedQueue.length} of {filteredQueue.length} {savedSearchTerm ? "matching titles" : "saved titles"}.</p>
       {displayedQueue.length === 0 ? <p>{queue.length ? "No saved titles match your search." : "No titles have been added yet."}</p> : displayedQueue.map((item, index) => {
         const year = field(item, "release_year", "year");
@@ -206,7 +236,7 @@ export default function Home() {
           <article key={item.id} style={{ borderBottom: "1px solid #ddd" }}>
             <h3 style={{ margin: 0 }}>
               <button type="button" aria-expanded={isExpanded} aria-controls={detailsId}
-                onClick={() => setExpandedId(isExpanded ? null : item.id)}
+                disabled={loading} onClick={() => openEntry(isExpanded ? null : item.id)}
                 style={{ width: "100%", minHeight: 44, padding: "5px 6px", border: 0, background: "transparent", color: "inherit", textAlign: "left", font: "inherit", fontSize: 16, overflowWrap: "anywhere", cursor: "pointer" }}>
                 {!savedSearchTerm && `${index + 1}. `}{item.title}{year ? ` (${year})` : ""}
               </button>
@@ -222,13 +252,33 @@ export default function Home() {
                   {item.created_at && ` · ${new Date(item.created_at).toLocaleString()}`}
                 </div>
                 {item.comment && <div style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}><strong>Comment:</strong> {item.comment}</div>}
-                <button type="button" disabled={loading} onClick={() => removeTitle(item)} style={buttonStyle}>Remove</button>
+                {commentDraft !== null && (
+                  <form onSubmit={(event) => saveComment(event, item)} style={{ display: "grid", gap: 5, margin: "6px 0" }}>
+                    <label htmlFor="saved-comment"><strong>Comment (optional)</strong></label>
+                    <textarea id="saved-comment" value={commentDraft} onChange={(event) => setCommentDraft(event.target.value)}
+                      maxLength={500} rows={2} disabled={loading} style={inputStyle} />
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                      <button type="submit" disabled={loading} style={buttonStyle}>Save comment</button>
+                      <button type="button" disabled={loading} onClick={() => { setCommentDraft(null); setCommentStatus(""); }} style={buttonStyle}>Cancel</button>
+                    </div>
+                  </form>
+                )}
+                {commentStatus && <div role="status">{commentStatus}</div>}
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 5 }}>
+                  {commentDraft === null && (
+                    <button type="button" disabled={loading} style={buttonStyle}
+                      onClick={() => { setCommentDraft(item.comment ?? ""); setCommentStatus(""); }}>
+                      {item.comment ? "Edit comment" : "Add comment"}
+                    </button>
+                  )}
+                  <button type="button" disabled={loading} onClick={() => removeTitle(item)} style={buttonStyle}>Remove</button>
+                </div>
               </div>}
             </div>
           </article>
         );
       })}
-      {filteredQueue.length > 5 && <button type="button" onClick={() => { setShowAll(!showAll); setExpandedId(null); }} style={buttonStyle}>{showAll ? "Show Less" : "Show More"}</button>}
+      {filteredQueue.length > 5 && <button type="button" disabled={loading} onClick={() => { setShowAll(!showAll); openEntry(null); }} style={buttonStyle}>{showAll ? "Show Less" : "Show More"}</button>}
       <footer><p>Movie &amp; TV Queue v1.0.0-rc.4</p>
         <p>Movie data: TMDB. Streaming availability: JustWatch via TMDB. IMDb &amp; Rotten Tomatoes ratings: OMDb. TMDB rating: TMDB.</p>
       </footer>
