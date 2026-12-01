@@ -77,3 +77,12 @@ FR-023: Display a third, independently labelled TMDB rating (/10) and vote count
 | TR-001/003/009/010/011 | RC.3 branch, release history, complete source and validation package | A13, automated tests/build/audit/hash checks | Local implementation; main/Production untouched |
 
 Original app/Icon.png remains byte-for-byte unchanged. New files are derivatives, not replacements for the master artwork. No migration, enrichment execution, Production configuration change or promotion is authorized without the gates in docs/RC3-PLAN.md.
+
+## RC.4 approved enhancements (issue #1)
+
+| Requirement | Implementation | Verification |
+| --- | --- | --- |
+| ENH-001, ENH-003, ENH-004 | Compact title, comment, and name form in that order | Verify order and saved name on phone and desktop |
+| ENH-002 | Optional 500-character comment, cleared after successful addition | API validation and migration checks; verify search, duplicate retry, successful add, and blank comment |
+| ENH-005 | Numbered newest-first titles with wrapping and 44px buttons | Queue-position regression; verify wrapping and touch targets on phone |
+| ENH-006–009 | Tap to open compact details, tap again to close, one open at a time | Component regression; verify ratings, attribution, comments, and removal inside expanded rows |

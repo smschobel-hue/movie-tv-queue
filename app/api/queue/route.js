@@ -1,3 +1,4 @@
+/* v1.0.0-rc.4 — Optional queue comments (ENH-002). */
 /* v1.0.0-rc.3 — 2026-11-02: approved ratings, diagnostics, enrichment and custom icons. */
 /*
  * Movie & TV Queue — v1.0.0-rc.2 — 2026-10-30
@@ -74,6 +75,11 @@ export async function POST(request) {
     if (!title || !addedBy) return errorResponse("Name and title are required", 400);
     if (title.length > 250 || addedBy.length > 100) return errorResponse("Name or title is too long", 400);
 
+    if (body.comment != null && (typeof body.comment !== "string" || body.comment.length > 500)) {
+      return errorResponse("Comment must be text of 500 characters or fewer", 400);
+    }
+    const comment = body.comment?.trim() || null;
+
     if ((!Number.isSafeInteger(body.tmdbId) || body.tmdbId <= 0) || !["movie", "tv"].includes(body.mediaType)) {
       const matches = await searchMatches(title);
       if (!matches.length) return errorResponse("No matching movie or TV series was found", 404);
@@ -112,12 +118,12 @@ export async function POST(request) {
       INSERT INTO queue (
         title, type, release_year, streaming_service,
         imdb_rating, rotten_tomatoes_rating, cast_members, added_by, tmdb_id, media_type,
-        tmdb_rating, tmdb_vote_count, ratings_fetched_at
+        tmdb_rating, tmdb_vote_count, ratings_fetched_at, comment
       ) VALUES (
         ${canonicalTitle}, ${mediaType === "tv" ? "TV" : "Movie"},
         ${releaseYear}, ${streamingService},
         ${imdbRating}, ${rottenTomatoesRating}, ${castMembers}, ${addedBy}, ${tmdbId}, ${mediaType},
-        ${tmdbRating}, ${tmdbVoteCount}, ${ratingsFetchedAt}
+        ${tmdbRating}, ${tmdbVoteCount}, ${ratingsFetchedAt}, ${comment}
       ) ON CONFLICT DO NOTHING RETURNING *
     `;
     if (!rows.length) return errorResponse("This title is already in the queue", 409);

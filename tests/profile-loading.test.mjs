@@ -46,18 +46,31 @@ test('late profile response does not overwrite typed name; save can retry',async
  await act(async()=>tree.unmount());
 });
 test('ratings share one line and omit missing values, while preserving a real TMDB zero',async()=>{
- const rows=[{id:1,title:'Fixture',added_by:'Steve',created_at:'2026-11-30T19:05:00Z',imdb_rating:'8.1',rotten_tomatoes_rating:93,tmdb_rating:'7.8',tmdb_vote_count:'1234'}, {id:2,title:'Zero',imdb_rating:null,rotten_tomatoes_rating:null,tmdb_rating:0,tmdb_vote_count:1}];
+ const rows=[{id:1,title:'Fixture',comment:'Great pick',added_by:'Steve',created_at:'2026-11-30T19:05:00Z',imdb_rating:'8.1',rotten_tomatoes_rating:93,tmdb_rating:'7.8',tmdb_vote_count:'1234'}, {id:2,title:'Zero',imdb_rating:null,rotten_tomatoes_rating:null,tmdb_rating:0,tmdb_vote_count:1}];
  globalThis.fetch=async url=>Response.json(url==='/api/queue'?rows:{name:''});
  let tree;await act(async()=>{tree=TestRenderer.create(React.createElement(Home));});
  const articles=tree.root.findAllByType('article');
- const paragraphs = article => article.findAllByType('p').map(p => p.children.map(child => typeof child === 'string' ? child : child.children.join('')).join(''));
- assert.deepEqual(paragraphs(articles[0]).filter(line => /IMDb|RT |TMDB/.test(line)), ['IMDb 8.1 · RT 93% · TMDB 7.8']);
- assert.deepEqual(paragraphs(articles[1]).filter(line => /IMDb|RT |TMDB/.test(line)), ['TMDB 0.0']);
- const addedBy = paragraphs(articles[0]).filter(line => line.includes('Added by:'));
+ const rowButton = article => article.findByType('h3').findByType('button');
+ const details = article => article.findByProps({id: rowButton(article).props['aria-controls']});
+ const lines = article => details(article).findAllByType('div').at(1).children
+  .filter(child => child.type === 'div')
+  .map(line => line.children.map(child => typeof child === 'string' ? child : child.children.join('')).join(''));
+ assert.equal(rowButton(articles[0]).props['aria-expanded'], false);
+ assert.equal(details(articles[0]).props.hidden, true);
+ await act(async () => rowButton(articles[0]).props.onClick());
+ assert.deepEqual(lines(articles[0]).filter(line => /IMDb|RT |TMDB/.test(line)), ['IMDb 8.1 · RT 93% · TMDB 7.8']);
+ const addedBy = lines(articles[0]).filter(line => line.includes('Added by:'));
  assert.equal(addedBy.length, 1);
  assert.match(addedBy[0], /Steve · /);
  assert.ok(addedBy[0].includes(new Date(rows[0].created_at).toLocaleString()));
- assert.ok(paragraphs(articles[0]).every(line => !line.startsWith('Added:')));
+ assert.ok(lines(articles[0]).every(line => !line.startsWith('Added:')));
+ assert.ok(lines(articles[0]).includes('Comment: Great pick'));
+ await act(async () => rowButton(articles[1]).props.onClick());
+ assert.equal(details(articles[0]).props.hidden, true);
+ assert.deepEqual(lines(articles[1]).filter(line => /IMDb|RT |TMDB/.test(line)), ['TMDB 0.0']);
+ assert.ok(lines(articles[1]).every(line => !line.startsWith('Comment:')));
+ await act(async () => rowButton(articles[1]).props.onClick());
+ assert.equal(details(articles[1]).props.hidden, true);
  await act(async()=>tree.unmount());
 });
 test('legacy nulls, zero votes and invalid TMDB values omit the ratings line',async()=>{
@@ -65,7 +78,8 @@ test('legacy nulls, zero votes and invalid TMDB values omit the ratings line',as
  globalThis.fetch=async url=>Response.json(url==='/api/queue'?rows:{name:''});
  let tree;await act(async()=>{tree=TestRenderer.create(React.createElement(Home));});
  for (const article of tree.root.findAllByType('article')) {
-  assert.ok(article.findAllByType('p').every(p => !p.children.join('').includes('TMDB')));
+  await act(async () => article.findByType('button').props.onClick());
+  assert.ok(!JSON.stringify(tree.toJSON()).includes('TMDB 8.0'));
  }
  await act(async()=>tree.unmount());
 });
@@ -76,7 +90,7 @@ test('queue positions continue through Show More and return after saved search',
  let tree;
  await act(async () => { tree = TestRenderer.create(React.createElement(Home)); });
 
- const headings = () => tree.root.findAllByType('h3').map(heading => heading.children.join(''));
+ const headings = () => tree.root.findAllByType('h3').map(heading => heading.findByType('button').children.join(''));
  const toggle = label => act(async () => tree.root.findAllByType('button').find(button => button.children.includes(label)).props.onClick());
  const search = value => act(async () => tree.root.findByProps({ id: 'saved-search' }).props.onChange({ target: { value } }));
  const expected = rows.map((row, index) => `${index + 1}. ${row.title}`);

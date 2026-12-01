@@ -15,3 +15,22 @@ test('RC.3 migration is additive, repeatable, preserves legacy rows and validate
  await assert.rejects(()=>db.exec('UPDATE queue SET tmdb_vote_count=-1'));
  }finally{await db.close();}
 });
+
+test('RC.4 comment migration preserves legacy rows and enforces the storage limit', async () => {
+ const db = new PGlite();
+ try {
+  for (const migration of ['001_v1.sql', '002_rc3_ratings.sql']) {
+   await db.exec(await readFile(new URL('../db/' + migration, import.meta.url), 'utf8'));
+  }
+  await db.exec("INSERT INTO queue(title,type,added_by) VALUES('Fixture','TV','Name')");
+  const migration = await readFile(new URL('../db/003_rc4_comment.sql', import.meta.url), 'utf8');
+  await db.exec(migration);
+  assert.deepEqual((await db.query('SELECT title, comment FROM queue')).rows, [{title:'Fixture', comment:null}]);
+  await db.query('UPDATE queue SET comment = $1', ['x'.repeat(500)]);
+  await db.exec(migration);
+  assert.equal((await db.query('SELECT length(comment) AS length FROM queue')).rows[0].length, 500);
+  await assert.rejects(() => db.query('UPDATE queue SET comment = $1', ['x'.repeat(501)]));
+ } finally {
+  await db.close();
+ }
+});

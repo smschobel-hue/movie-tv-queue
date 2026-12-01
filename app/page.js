@@ -1,3 +1,4 @@
+/* v1.0.0-rc.4 — Compact queue and optional comments (ENH-001–009). */
 /* v1.0.0-rc.3 — 2026-11-02: approved ratings, diagnostics, enrichment and custom icons. */
 /*
  * Movie & TV Queue — v1.0.0-rc.2 — 2026-10-30
@@ -13,6 +14,8 @@ import { useEffect, useRef, useState } from "react";
 export default function Home() {
   const [name, setName] = useState("");
   const [title, setTitle] = useState("");
+  const [comment, setComment] = useState("");
+  const [expandedId, setExpandedId] = useState(null);
   const [queue, setQueue] = useState([]);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
@@ -80,6 +83,7 @@ export default function Home() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Unable to update title");
       await loadQueue();
+      setExpandedId(null);
       setMessage("Title removed.");
     } catch (error) { setMessage(error.message); }
     finally { setLoading(false); }
@@ -103,6 +107,8 @@ export default function Home() {
       }
       setMatches([]);
       setTitle("");
+      setComment("");
+      setExpandedId(null);
       setShowAll(false);
       setMessage("Added successfully.");
       await loadQueue();
@@ -119,13 +125,14 @@ export default function Home() {
     if (!name.trim()) return setMessage("Please enter your name first.");
     if (!title.trim()) return setMessage("Please enter a movie or TV series title.");
     setMatches([]);
-    sendRequest({ title: title.trim(), addedBy: name.trim() });
+    sendRequest({ title: title.trim(), addedBy: name.trim(), comment });
   }
 
   function chooseMatch(match) {
     if (!name.trim()) return setMessage("Please enter your name first.");
     sendRequest({
       title: match.title,
+      comment,
       addedBy: name.trim(),
       tmdbId: match.tmdbId,
       mediaType: match.mediaType,
@@ -135,7 +142,7 @@ export default function Home() {
   const savedSearchTerm = savedSearch.trim().toLocaleLowerCase();
   const filteredQueue = queue.filter((item) => item.title.toLocaleLowerCase().includes(savedSearchTerm));
   const displayedQueue = showAll ? filteredQueue : filteredQueue.slice(0, 5);
-  const inputStyle = { width: "100%", boxSizing: "border-box", padding: 12, fontSize: 16 };
+  const inputStyle = { width: "100%", boxSizing: "border-box", padding: 8, fontSize: 16 };
   const buttonStyle = { padding: "12px 20px", fontSize: 16, cursor: "pointer" };
   const field = (item, snake, camel) => item[snake] ?? item[camel] ?? null;
   const showValue = (value) => value === null || value === undefined || value === "" ? "Not available" : value;
@@ -144,17 +151,19 @@ export default function Home() {
     <main style={{ maxWidth: 900, margin: "0 auto", padding: "30px 20px", fontFamily: "Arial, sans-serif" }}>
       <h1>Movie &amp; TV Queue</h1>
       <p>Add a movie or TV series to our shared watch list.</p>
-      <section style={{ background: "#f5f5f5", padding: 20, borderRadius: 10, marginBottom: 25 }}>
-        <label htmlFor="user-name" style={{ display: "block", fontWeight: "bold", marginBottom: 6 }}>Your name</label>
-        <input id="user-name" type="text" value={name} onChange={handleNameChange} placeholder="Enter your name" maxLength={100} style={{ ...inputStyle, marginBottom: 18 }} />
-        <button type="button" onClick={saveName} style={buttonStyle}>Save name</button>
-        <p role="status">{nameStatus}</p>
-        <form onSubmit={handleSubmit}>
-          <label htmlFor="media-title" style={{ display: "block", fontWeight: "bold", marginBottom: 6 }}>Movie or TV series</label>
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-            <input id="media-title" type="text" value={title} onChange={(e) => { setTitle(e.target.value); setMatches([]); }} placeholder="Enter title" maxLength={250} style={{ ...inputStyle, flex: "1 1 300px", width: "auto" }} />
-            <button type="submit" disabled={loading} style={buttonStyle}>{loading ? "Searching..." : "Search"}</button>
+      <section style={{ background: "#f5f5f5", padding: 12, borderRadius: 10, marginBottom: 16 }}>
+        <form onSubmit={handleSubmit} style={{ display: "grid", gap: 5 }}>
+          <label htmlFor="media-title"><strong>Movie or TV series</strong></label>
+          <input id="media-title" type="text" value={title} onChange={(event) => { setTitle(event.target.value); setMatches([]); }} placeholder="Enter title" maxLength={250} style={inputStyle} />
+          <label htmlFor="entry-comment"><strong>Comment (optional)</strong></label>
+          <textarea id="entry-comment" value={comment} onChange={(event) => setComment(event.target.value)} maxLength={500} rows={2} style={inputStyle} />
+          <label htmlFor="user-name"><strong>Your name</strong></label>
+          <input id="user-name" type="text" value={name} onChange={handleNameChange} placeholder="Enter your name" maxLength={100} style={inputStyle} />
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button type="submit" disabled={loading} style={buttonStyle}>{loading ? "Working..." : "Search"}</button>
+            <button type="button" onClick={saveName} style={buttonStyle}>Save name</button>
           </div>
+          {nameStatus && <div role="status">{nameStatus}</div>}
         </form>
         {message && <p role="status" style={{ fontWeight: "bold" }}>{message}</p>}
         {matches.length > 0 && (
@@ -175,7 +184,7 @@ export default function Home() {
       <h2>Queue</h2>
       <p>Titles remain until a user removes them. Removals apply to everyone. The list refreshes every 30 seconds.</p>
       <label htmlFor="saved-search" style={{ display: "block", fontWeight: "bold", marginBottom: 6 }}>Search saved titles</label>
-      <input id="saved-search" type="search" value={savedSearch} onChange={(event) => { setSavedSearch(event.target.value); setShowAll(false); }} placeholder="Find a title in the entire queue" style={inputStyle} />
+      <input id="saved-search" type="search" value={savedSearch} onChange={(event) => { setSavedSearch(event.target.value); setShowAll(false); setExpandedId(null); }} placeholder="Find a title in the entire queue" style={inputStyle} />
       <p role="status">Showing {displayedQueue.length} of {filteredQueue.length} {savedSearchTerm ? "matching titles" : "saved titles"}.</p>
       {displayedQueue.length === 0 ? <p>{queue.length ? "No saved titles match your search." : "No titles have been added yet."}</p> : displayedQueue.map((item, index) => {
         const year = field(item, "release_year", "year");
@@ -191,23 +200,36 @@ export default function Home() {
           rt == null || rt === "" ? null : `RT ${rt}%`,
           hasTmdbRating ? `TMDB ${tmdbScore.toFixed(1)}` : null,
         ].filter(Boolean).join(" · ");
+        const isExpanded = expandedId === item.id;
+        const detailsId = `queue-details-${item.id}`;
         return (
-          <article key={item.id || `${item.title}-${index}`} style={{ border: "1px solid #ddd", borderRadius: 10, padding: 16, marginBottom: 14 }}>
-            <h3 style={{ marginTop: 0 }}>{!savedSearchTerm && `${index + 1}. `}{item.title}{year ? ` (${year})` : ""}</h3>
-            {ratings && <p>{ratings}</p>}
-            <p><strong>Type:</strong> {showValue(item.type)}</p>
-            <p><strong>Streaming (US subscription):</strong> {showValue(field(item, "streaming_service", "streamingService"))}</p>
-            <p><strong>Cast:</strong> {showValue(Array.isArray(cast) ? cast.join(", ") : cast)}</p>
-            <p>
-              <strong>Added by:</strong> {showValue(field(item, "added_by", "addedBy"))}
-              {item.created_at && ` · ${new Date(item.created_at).toLocaleString()}`}
-            </p>
-            <button type="button" disabled={loading} onClick={() => removeTitle(item)} style={buttonStyle}>Remove</button>
+          <article key={item.id} style={{ borderBottom: "1px solid #ddd" }}>
+            <h3 style={{ margin: 0 }}>
+              <button type="button" aria-expanded={isExpanded} aria-controls={detailsId}
+                onClick={() => setExpandedId(isExpanded ? null : item.id)}
+                style={{ width: "100%", minHeight: 44, padding: "5px 6px", border: 0, background: "transparent", color: "inherit", textAlign: "left", font: "inherit", fontSize: 16, overflowWrap: "anywhere", cursor: "pointer" }}>
+                {!savedSearchTerm && `${index + 1}. `}{item.title}{year ? ` (${year})` : ""}
+              </button>
+            </h3>
+            <div id={detailsId} hidden={!isExpanded}>
+              {isExpanded && <div style={{ padding: "0 6px 8px", lineHeight: 1.35 }}>
+                {ratings && <div>{ratings}</div>}
+                <div><strong>Type:</strong> {showValue(item.type)}</div>
+                <div><strong>Streaming (US subscription):</strong> {showValue(field(item, "streaming_service", "streamingService"))}</div>
+                <div><strong>Cast:</strong> {showValue(Array.isArray(cast) ? cast.join(", ") : cast)}</div>
+                <div>
+                  <strong>Added by:</strong> {showValue(field(item, "added_by", "addedBy"))}
+                  {item.created_at && ` · ${new Date(item.created_at).toLocaleString()}`}
+                </div>
+                {item.comment && <div style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}><strong>Comment:</strong> {item.comment}</div>}
+                <button type="button" disabled={loading} onClick={() => removeTitle(item)} style={buttonStyle}>Remove</button>
+              </div>}
+            </div>
           </article>
         );
       })}
-      {filteredQueue.length > 5 && <button type="button" onClick={() => setShowAll(!showAll)} style={buttonStyle}>{showAll ? "Show Less" : "Show More"}</button>}
-      <footer><p>Movie &amp; TV Queue v1.0.0-rc.3</p>
+      {filteredQueue.length > 5 && <button type="button" onClick={() => { setShowAll(!showAll); setExpandedId(null); }} style={buttonStyle}>{showAll ? "Show Less" : "Show More"}</button>}
+      <footer><p>Movie &amp; TV Queue v1.0.0-rc.4</p>
         <p>Movie data: TMDB. Streaming availability: JustWatch via TMDB. IMDb &amp; Rotten Tomatoes ratings: OMDb. TMDB rating: TMDB.</p>
       </footer>
     </main>

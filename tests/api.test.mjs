@@ -33,6 +33,19 @@ await test('malformed JSON rejected',async()=>assert.equal((await POST(new Reque
 await test('cross-origin mutation rejected',async()=>assert.equal((await POST(req({title:'Test',addedBy:'Steve'},'https://other.example'))).status,403));
 await test('search requires confirmation and does not insert',async()=>{let before=sqlCalls.length;let r=await POST(req({title:'Test',addedBy:'Steve'}));assert.equal((await r.json()).needsSelection,true);assert.equal(sqlCalls.length,before);});
 await test('selected title binds schema-aligned metadata and ratings',async()=>{queryResult=[{id:3}];let r=await POST(req({title:'Test',addedBy:'Steve',tmdbId:42,mediaType:'movie'})); assert.equal(r.status,201); assert.deepEqual(Array.from(sqlCalls.at(-1).values).slice(0,12),['Test','Movie',2024,'Service',8.1,93,'Actor','Steve',42,'movie',7.8,1234]);assert.match(sqlCalls.at(-1).text,/ON CONFLICT DO NOTHING/);});
+await test('optional comments validate and bind only on insertion', async () => {
+ const request = {title:'Test', addedBy:'Steve', tmdbId:42, mediaType:'movie'};
+ queryResult = [{id:3}];
+ const before = fetched.length;
+ for (const comment of [42, 'x'.repeat(501)]) {
+   assert.equal((await POST(req({...request, comment}))).status, 400);
+ }
+ assert.equal(fetched.length, before);
+ for (const [comment, expected] of [['  Great pick  ', 'Great pick'], ['  ', null], ['x'.repeat(500), 'x'.repeat(500)], [undefined, null]]) {
+   assert.equal((await POST(req({...request, comment}))).status, 201);
+   assert.equal(sqlCalls.at(-1).values.at(-1), expected);
+ }
+});
 await test('duplicate yields 409',async()=>{queryResult=[];assert.equal((await POST(req({title:'Test',addedBy:'Steve',tmdbId:42,mediaType:'movie'}))).status,409);});
 await test('invalid ID rejected before SQL',async()=>assert.equal((await DELETE(req({id:'1; DROP TABLE queue'}))).status,400));
 await test('missing row yields 404',async()=>{queryResult=[];assert.equal((await DELETE(req({id:'1'}))).status,404);});

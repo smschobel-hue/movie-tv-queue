@@ -19,4 +19,14 @@
 6. Promote only after acceptance; record production deployment ID and source SHA. Preserve prior deployment and document database-compatible rollback and recovery steps.
 7. Do not claim reproducibility until verified. Never assume main is the deployed baseline.
 
-RC.4 scope: GitHub issue #1. Implementation and acceptance pending.
+RC.4 scope: GitHub issue #1. See REQUIREMENTS.md for traceability.
+
+## RC.4 build and preview
+
+- Branch: `release/v1.0.0-rc.4`. Application and lockfile version: `1.0.0-rc.4`.
+- Local tools: Node 24.22.3 and npm 11.19.1. From a clean checkout run `npm ci`, `npm test`, then `npm run build`.
+- Runtime configuration: `DATABASE_URL`, `TMDB_READ_ACCESS_TOKEN`, and optional `OMDB_API_KEY`.
+- Database migration order: `001_v1.sql`, `002_rc3_ratings.sql`, `003_rc4_comment.sql`. For an existing RC.3 database, apply only migration 003.
+- Isolated Neon branch: `preview-v1-rc4` (`br-hidden-scene-awj3elhb`). Migration 003 preserved all six copied queue entries.
+- The comment migration is additive. If rolling back the app, retain the column and its data. RC.3 does not require the column for writes.
+- Local validation: 53 automated checks passed and the optimized Next.js build succeeded. Preview configuration and user acceptance are pending.
