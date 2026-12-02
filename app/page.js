@@ -185,6 +185,7 @@ export default function Home() {
   const filteredQueue = queue.filter((item) => item.title.toLocaleLowerCase().includes(savedSearchTerm));
   const inputStyle = { width: "100%", boxSizing: "border-box", padding: 8, fontSize: 16 };
   const buttonStyle = { padding: "12px 20px", fontSize: 16, cursor: "pointer" };
+  const entryActionStyle = { ...buttonStyle, padding: "5px 9px", fontSize: 14 };
   const field = (item, snake, camel) => item[snake] ?? item[camel] ?? null;
   const showValue = (value) => value === null || value === undefined || value === "" ? "Not available" : value;
 
@@ -270,24 +271,24 @@ export default function Home() {
                     <textarea id="saved-comment" value={commentDraft} onChange={(event) => setCommentDraft(event.target.value)}
                       maxLength={500} rows={2} disabled={loading} style={inputStyle} />
                     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                      <button type="submit" disabled={loading} style={buttonStyle}>Save comment</button>
-                      <button type="button" disabled={loading} onClick={() => { setCommentDraft(null); setCommentStatus(""); }} style={buttonStyle}>Cancel</button>
+                      <button type="submit" disabled={loading} style={entryActionStyle}>Save comment</button>
+                      <button type="button" disabled={loading} onClick={() => { setCommentDraft(null); setCommentStatus(""); }} style={entryActionStyle}>Cancel</button>
                     </div>
                   </form>
                 )}
                 {commentStatus && <div role="status">{commentStatus}</div>}
                 <div style={{ display: "flex", flexWrap: "wrap" }}>
                   {commentDraft === null && (
-                    <button type="button" disabled={loading} style={buttonStyle}
+                    <button type="button" disabled={loading} style={entryActionStyle}
                       onClick={() => { setCommentDraft(item.comment ?? ""); setCommentStatus(""); }}>
                       {item.comment ? "Edit comment" : "Add comment"}
                     </button>
                   )}
                   {commentDraft === null && item.comment && (
-                    <button type="button" disabled={loading} onClick={() => saveComment(item, "")} style={buttonStyle}>Remove comment</button>
+                    <button type="button" disabled={loading} onClick={() => saveComment(item, "")} style={entryActionStyle}>Remove comment</button>
                   )}
                   {commentDraft === null && (
-                    <button type="button" disabled={loading} onClick={() => removeTitle(item)} style={buttonStyle}>Remove title</button>
+                    <button type="button" disabled={loading} onClick={() => removeTitle(item)} style={{ ...entryActionStyle, marginInlineStart: "auto" }}>Remove title</button>
                   )}
                 </div>
               </div>}
