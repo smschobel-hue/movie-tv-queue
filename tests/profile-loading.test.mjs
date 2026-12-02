@@ -109,6 +109,7 @@ test('an existing entry supports add, edit, cancel and clear without changing it
  const patches = [];
  globalThis.fetch = async (url, options) => {
   if (url === '/api/profile') return Response.json({name:'Steve'});
+  assert.notEqual(options?.method, 'DELETE');
   if (options?.method !== 'PATCH') return Response.json(rows);
   const patch = JSON.parse(options.body);
   patches.push(patch);
@@ -123,7 +124,10 @@ test('an existing entry supports add, edit, cancel and clear without changing it
  const edit = value => act(async () => article.findByType('textarea').props.onChange({target:{value}}));
  const save = () => act(async () => article.findByType('form').props.onSubmit({preventDefault(){}}));
  await act(async () => row.props.onClick());
+ assert.equal(button('Remove comment'), undefined);
+ assert.ok(button('Remove title'));
  await click('Add comment');
+ assert.equal(button('Remove title'), undefined);
  await edit('First note');
  await save();
  assert.ok(button('Edit comment'));
@@ -141,9 +145,17 @@ test('an existing entry supports add, edit, cancel and clear without changing it
  await edit('');
  await save();
  assert.ok(button('Add comment'));
+ assert.equal(button('Remove comment'), undefined);
  assert.ok(!JSON.stringify(tree.toJSON()).includes('Revised note'));
+ await click('Add comment');
+ await edit('Remove this note');
+ await save();
+ await click('Remove comment');
+ assert.ok(button('Add comment'));
+ assert.equal(button('Remove comment'), undefined);
+ assert.ok(!JSON.stringify(tree.toJSON()).includes('Remove this note'));
  assert.equal(row.children.join(''), '2. Existing');
- assert.deepEqual(patches, ['First note', 'Revised note', ''].map(comment => ({id:'1',comment})));
+ assert.deepEqual(patches, ['First note', 'Revised note', '', 'Remove this note', ''].map(comment => ({id:'1',comment})));
  await act(async () => tree.unmount());
 });
 

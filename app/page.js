@@ -92,21 +92,20 @@ export default function Home() {
     setCommentStatus("");
   }
 
-  async function saveComment(event, item) {
-    event.preventDefault();
+  async function saveComment(item, value) {
     setLoading(true);
     setCommentStatus("");
     try {
       const response = await fetch("/api/queue", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: String(item.id), comment: commentDraft }),
+        body: JSON.stringify({ id: String(item.id), comment: value }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Unable to save the comment");
       setQueue((entries) => entries.map((entry) => entry.id === item.id ? { ...entry, comment: data.comment } : entry));
       setCommentDraft(null);
-      setCommentStatus("Comment saved.");
+      setCommentStatus(data.comment ? "Comment saved." : "Comment cleared.");
     } catch (error) {
       setCommentStatus(error.message);
     } finally {
@@ -266,7 +265,7 @@ export default function Home() {
                 </div>
                 {item.comment && <div style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}><strong>Comment:</strong> {item.comment}</div>}
                 {commentDraft !== null && (
-                  <form onSubmit={(event) => saveComment(event, item)} style={{ display: "grid" }}>
+                  <form onSubmit={(event) => { event.preventDefault(); saveComment(item, commentDraft); }} style={{ display: "grid" }}>
                     <label htmlFor="saved-comment"><strong>Comment (optional)</strong></label>
                     <textarea id="saved-comment" value={commentDraft} onChange={(event) => setCommentDraft(event.target.value)}
                       maxLength={500} rows={2} disabled={loading} style={inputStyle} />
@@ -284,7 +283,12 @@ export default function Home() {
                       {item.comment ? "Edit comment" : "Add comment"}
                     </button>
                   )}
-                  <button type="button" disabled={loading} onClick={() => removeTitle(item)} style={buttonStyle}>Remove</button>
+                  {commentDraft === null && item.comment && (
+                    <button type="button" disabled={loading} onClick={() => saveComment(item, "")} style={buttonStyle}>Remove comment</button>
+                  )}
+                  {commentDraft === null && (
+                    <button type="button" disabled={loading} onClick={() => removeTitle(item)} style={buttonStyle}>Remove title</button>
+                  )}
                 </div>
               </div>}
             </div>
