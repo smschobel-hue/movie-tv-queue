@@ -85,3 +85,18 @@ A07, A10, A11 and A15 retain their existing test definitions. Record any additio
 
 - A02 (FR-002): Steve confirmed his name reappeared after saving it and reopening the app. This passes the restart check.
 - A10 (TR-008): Steve cleared the name field and tapped Save name, then reentered and saved his usual name. The validation message and the saved name immediately after the blank attempt were not observed. The RC.3 handler rejects blank input before sending a profile update.
+
+## RC.4 automated regression baselines
+
+Run `npm run test:regression` after installing the locked dependencies with `npm ci`. For an exportable report, run `npm run --silent test:regression -- --json > regression-results.json`. The runner exits with an error code if a case fails or is blocked. Reports include the commit when supplied by the build environment.
+
+| Case | Scenario | Approved baseline |
+|---|---|---|
+| RC4-001 | Saved-title search with no match | The no-match message appears and the full numbered queue stays visible, newest first. |
+| RC4-002 | Exit a saved-title search | Back to full queue and Escape both restore the full numbered list. |
+| RC4-003 | Add Brokeback Mountain with a saved search active | The search clears and the title appears at #1, followed by the other 11 numbered titles. |
+| RC4-004 | Clear or remove an existing comment | The comment disappears and the title keeps its position after reload. |
+
+The executable baselines are in `tests/profile-loading.test.mjs`, with scenario and expected-result metadata in `tests/regression-baseline.json`. These component tests use deterministic fixtures and mocked API responses. The report marks a case **Pass** when its assertions pass, **Fail** when a case assertion fails, and **Blocked** when the test cannot run. Live Preview integration and visual comparisons are outside this component run.
+
+To record an ad hoc case, note the build or Preview URL, starting data, actions, expected result, and actual result. Once the expected behavior is approved, assign the next case ID and use it in both the baseline metadata and the test name. Change an approved baseline when the expected behavior changes.

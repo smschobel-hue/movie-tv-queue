@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "test": "node --experimental-vm-modules tests/api.test.mjs && node --experimental-vm-modules tests/profile.test.mjs && node tests/db.test.mjs && node --test tests/profile-loading.test.mjs && node --test tests/ratings.test.mjs tests/enrichment.test.mjs tests/icons.test.mjs tests/rc3-db.test.mjs",
+    "test:regression": "node scripts/run-regression.mjs",
     "icons:generate": "node scripts/generate-icons.mjs",
     "enrich:preview": "node scripts/enrich-preview.mjs"
   },

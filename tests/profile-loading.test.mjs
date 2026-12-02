@@ -85,7 +85,7 @@ test('legacy nulls, zero votes and invalid TMDB values omit the ratings line',as
  await act(async()=>tree.unmount());
 });
 
-test('the full queue is visible and returns after saved search', async () => {
+async function withSavedQueue(check) {
  const rows = Array.from({ length: 7 }, (_, index) => ({ id: 7 - index, title: `Title ${7 - index}` }));
  globalThis.fetch = async url => Response.json(url === '/api/queue' ? rows : { name: '' });
  let tree;
@@ -95,25 +95,41 @@ test('the full queue is visible and returns after saved search', async () => {
  const search = value => act(async () => tree.root.findByProps({ id: 'saved-search' }).props.onChange({ target: { value } }));
  const expected = rows.map((row, index) => `${index + 1}. ${row.title}`);
 
- assert.deepEqual(headings(), expected);
- assert.ok(tree.root.findAllByType('button').every(button => !button.children.some(child => child === 'Show More' || child === 'Show Less')));
- await search('Title 1');
- assert.deepEqual(headings(), ['Title 1']);
- await search('No matches');
- assert.deepEqual(headings(), expected);
- assert.match(JSON.stringify(tree.toJSON()), /No saved titles match your search/);
- const backButton = () => tree.root.findAllByType('button').find(button => button.children.includes('Back to full queue'));
- await act(async () => backButton().props.onClick());
- assert.deepEqual(headings(), expected);
- assert.equal(backButton(), undefined);
- await search('Title 1');
- await act(async () => tree.root.findByProps({ id: 'saved-search' }).props.onKeyDown({ key: 'Escape', preventDefault() {} }));
- assert.deepEqual(headings(), expected);
- assert.equal(tree.root.findByProps({ id: 'saved-search' }).props.value, '');
- await act(async () => tree.unmount());
+ try {
+  await check({ tree, headings, search, expected });
+ } finally {
+  await act(async () => tree.unmount());
+ }
+}
+
+test('[RC4-001] An unmatched saved-title search keeps the numbered queue visible', async () => {
+ await withSavedQueue(async ({ tree, headings, search, expected }) => {
+   assert.deepEqual(headings(), expected);
+   assert.ok(tree.root.findAllByType('button').every(button => !button.children.some(child => child === 'Show More' || child === 'Show Less')));
+   await search('Title 1');
+   assert.deepEqual(headings(), ['Title 1']);
+   await search('No matches');
+   assert.deepEqual(headings(), expected);
+   assert.match(JSON.stringify(tree.toJSON()), /No saved titles match your search/);
+ });
 });
 
-test('an existing entry supports add, edit, cancel and clear without changing its position', async () => {
+test('[RC4-002] Back to full queue and Escape restore the numbered queue', async () => {
+ await withSavedQueue(async ({ tree, headings, search, expected }) => {
+  await search('Title 1');
+  assert.deepEqual(headings(), ['Title 1']);
+   const backButton = () => tree.root.findAllByType('button').find(button => button.children.includes('Back to full queue'));
+   await act(async () => backButton().props.onClick());
+   assert.deepEqual(headings(), expected);
+   assert.equal(backButton(), undefined);
+   await search('Title 1');
+   await act(async () => tree.root.findByProps({ id: 'saved-search' }).props.onKeyDown({ key: 'Escape', preventDefault() {} }));
+   assert.deepEqual(headings(), expected);
+   assert.equal(tree.root.findByProps({ id: 'saved-search' }).props.value, '');
+ });
+});
+
+test('[RC4-004] An existing entry supports add, edit, cancel and clear without changing its position', async () => {
  const rows = [{id:2,title:'Latest'}, {id:1,title:'Existing',created_at:'2026-11-01T12:00:00Z'}];
  const patches = [];
  globalThis.fetch = async (url, options) => {
@@ -122,7 +138,8 @@ test('an existing entry supports add, edit, cancel and clear without changing it
   if (options?.method !== 'PATCH') return Response.json(rows);
   const patch = JSON.parse(options.body);
   patches.push(patch);
-  return Response.json({id:1, comment:patch.comment.trim() || null});
+  rows[1].comment = patch.comment.trim() || null;
+  return Response.json({id:1, comment:rows[1].comment});
  };
  let tree;
  await act(async () => { tree = TestRenderer.create(React.createElement(Home)); });
@@ -166,6 +183,12 @@ test('an existing entry supports add, edit, cancel and clear without changing it
  assert.equal(row.children.join(''), '2. Existing');
  assert.deepEqual(patches, ['First note', 'Revised note', '', 'Remove this note', ''].map(comment => ({id:'1',comment})));
  await act(async () => tree.unmount());
+ await act(async () => { tree = TestRenderer.create(React.createElement(Home)); });
+ const reloadedTitle = tree.root.findAllByType('h3')[1].findByType('button');
+ assert.equal(reloadedTitle.children.join(''), '2. Existing');
+ await act(async () => reloadedTitle.props.onClick());
+ assert.ok(tree.root.findAllByType('button').some(candidate => candidate.children.includes('Add comment')));
+ await act(async () => tree.unmount());
 });
 
 test('expanding a saved title displays its TMDb summary', async () => {
@@ -188,7 +211,7 @@ test('expanding a saved title displays its TMDb summary', async () => {
  await act(async () => tree.unmount());
 });
 
-test('adding a title clears the saved search and restores the full numbered queue', async () => {
+test('[RC4-003] Adding a title clears the saved search and restores the full numbered queue', async () => {
  const rows = Array.from({ length: 11 }, (_, index) => ({ id: 11 - index, title: `Title ${11 - index}` }));
  const added = { id: 12, title: 'Brokeback Mountain' };
  globalThis.fetch = async (url, options) => {
