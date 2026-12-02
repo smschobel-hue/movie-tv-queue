@@ -21,7 +21,6 @@ export default function Home() {
   const [queue, setQueue] = useState([]);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
-  const [showAll, setShowAll] = useState(false);
   const [savedSearch, setSavedSearch] = useState("");
   const [matches, setMatches] = useState([]);
   const nameEdited = useRef(false);
@@ -139,7 +138,6 @@ export default function Home() {
       setTitle("");
       setComment("");
       openEntry(null);
-      setShowAll(false);
       setMessage("Added successfully.");
       await loadQueue();
     } catch (error) {
@@ -171,7 +169,6 @@ export default function Home() {
 
   const savedSearchTerm = savedSearch.trim().toLocaleLowerCase();
   const filteredQueue = queue.filter((item) => item.title.toLocaleLowerCase().includes(savedSearchTerm));
-  const displayedQueue = showAll ? filteredQueue : filteredQueue.slice(0, 5);
   const inputStyle = { width: "100%", boxSizing: "border-box", padding: 8, fontSize: 16 };
   const buttonStyle = { padding: "12px 20px", fontSize: 16, cursor: "pointer" };
   const field = (item, snake, camel) => item[snake] ?? item[camel] ?? null;
@@ -214,9 +211,9 @@ export default function Home() {
       <h2>Queue</h2>
       <p>Titles remain until a user removes them. Removals apply to everyone. The list refreshes every 30 seconds.</p>
       <label htmlFor="saved-search" style={{ display: "block", fontWeight: "bold", marginBottom: 6 }}>Search saved titles</label>
-      <input id="saved-search" type="search" disabled={loading} value={savedSearch} onChange={(event) => { setSavedSearch(event.target.value); setShowAll(false); openEntry(null); }} placeholder="Find a title in the entire queue" style={inputStyle} />
-      <p role="status">Showing {displayedQueue.length} of {filteredQueue.length} {savedSearchTerm ? "matching titles" : "saved titles"}.</p>
-      {displayedQueue.length === 0 ? <p>{queue.length ? "No saved titles match your search." : "No titles have been added yet."}</p> : displayedQueue.map((item, index) => {
+      <input id="saved-search" type="search" disabled={loading} value={savedSearch} onChange={(event) => { setSavedSearch(event.target.value); openEntry(null); }} placeholder="Find a title in the entire queue" style={inputStyle} />
+      <p role="status">{filteredQueue.length} {savedSearchTerm ? "matching" : "saved"} {filteredQueue.length === 1 ? "title" : "titles"}.</p>
+      {filteredQueue.length === 0 ? <p>{queue.length ? "No saved titles match your search." : "No titles have been added yet."}</p> : filteredQueue.map((item, index) => {
         const year = field(item, "release_year", "year");
         const cast = field(item, "cast_members", "cast");
         const imdb = field(item, "imdb_rating", "imdbRating");
@@ -278,7 +275,6 @@ export default function Home() {
           </article>
         );
       })}
-      {filteredQueue.length > 5 && <button type="button" disabled={loading} onClick={() => { setShowAll(!showAll); openEntry(null); }} style={buttonStyle}>{showAll ? "Show Less" : "Show More"}</button>}
       <footer><p>Movie &amp; TV Queue v1.0.0-rc.4</p>
         <p>Movie data: TMDB. Streaming availability: JustWatch via TMDB. IMDb &amp; Rotten Tomatoes ratings: OMDb. TMDB rating: TMDB.</p>
       </footer>

@@ -84,26 +84,22 @@ test('legacy nulls, zero votes and invalid TMDB values omit the ratings line',as
  await act(async()=>tree.unmount());
 });
 
-test('queue positions continue through Show More and return after saved search', async () => {
+test('the full queue is visible and returns after saved search', async () => {
  const rows = Array.from({ length: 7 }, (_, index) => ({ id: 7 - index, title: `Title ${7 - index}` }));
  globalThis.fetch = async url => Response.json(url === '/api/queue' ? rows : { name: '' });
  let tree;
  await act(async () => { tree = TestRenderer.create(React.createElement(Home)); });
 
  const headings = () => tree.root.findAllByType('h3').map(heading => heading.findByType('button').children.join(''));
- const toggle = label => act(async () => tree.root.findAllByType('button').find(button => button.children.includes(label)).props.onClick());
  const search = value => act(async () => tree.root.findByProps({ id: 'saved-search' }).props.onChange({ target: { value } }));
  const expected = rows.map((row, index) => `${index + 1}. ${row.title}`);
 
- assert.deepEqual(headings(), expected.slice(0, 5));
- await toggle('Show More');
  assert.deepEqual(headings(), expected);
- await toggle('Show Less');
- assert.deepEqual(headings(), expected.slice(0, 5));
+ assert.ok(tree.root.findAllByType('button').every(button => !button.children.some(child => child === 'Show More' || child === 'Show Less')));
  await search('Title 1');
  assert.deepEqual(headings(), ['Title 1']);
  await search('');
- assert.deepEqual(headings(), expected.slice(0, 5));
+ assert.deepEqual(headings(), expected);
  await act(async () => tree.unmount());
 });
 
