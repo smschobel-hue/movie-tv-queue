@@ -58,7 +58,8 @@ test('ratings share one line and omit missing values, while preserving a real TM
  assert.equal(rowButton(articles[0]).props['aria-expanded'], false);
  assert.equal(details(articles[0]).props.hidden, true);
  await act(async () => rowButton(articles[0]).props.onClick());
- assert.deepEqual(lines(articles[0]).filter(line => /IMDb|RT |TMDB/.test(line)), ['IMDb 8.1 · RT 93% · TMDB 7.8']);
+ assert.deepEqual(lines(articles[0]).filter(line => /IMDb|RT |TMDB/.test(line)), ['Ratings: IMDb 8.1 · RT 93% · TMDB 7.8']);
+ assert.ok(details(articles[0]).findAllByType('strong').some(label => label.children.join('') === 'Ratings:'));
  const addedBy = lines(articles[0]).filter(line => line.includes('Added by:'));
  assert.equal(addedBy.length, 1);
  assert.match(addedBy[0], /Steve · /);
@@ -67,7 +68,7 @@ test('ratings share one line and omit missing values, while preserving a real TM
  assert.ok(lines(articles[0]).includes('Comment: Great pick'));
  await act(async () => rowButton(articles[1]).props.onClick());
  assert.equal(details(articles[0]).props.hidden, true);
- assert.deepEqual(lines(articles[1]).filter(line => /IMDb|RT |TMDB/.test(line)), ['TMDB 0.0']);
+ assert.deepEqual(lines(articles[1]).filter(line => /IMDb|RT |TMDB/.test(line)), ['Ratings: TMDB 0.0']);
  assert.ok(lines(articles[1]).every(line => !line.startsWith('Comment:')));
  await act(async () => rowButton(articles[1]).props.onClick());
  assert.equal(details(articles[1]).props.hidden, true);

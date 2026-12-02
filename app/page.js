@@ -201,7 +201,7 @@ export default function Home() {
           <textarea id="entry-comment" value={comment} onChange={(event) => setComment(event.target.value)} maxLength={500} rows={2} style={inputStyle} />
           <label htmlFor="user-name"><strong>Your name</strong></label>
           <input id="user-name" type="text" value={name} onChange={handleNameChange} placeholder="Enter your name" maxLength={100} style={inputStyle} />
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", flexWrap: "wrap" }}>
             <button type="submit" disabled={loading} style={buttonStyle}>{loading ? "Working..." : "Search"}</button>
             <button type="button" onClick={saveName} style={buttonStyle}>Save name</button>
           </div>
@@ -254,9 +254,9 @@ export default function Home() {
               </button>
             </h3>
             <div id={detailsId} hidden={!isExpanded}>
-              {isExpanded && <div style={{ padding: "0 6px 8px", lineHeight: 1.35 }}>
-                <p style={{ margin: "0 0 8px" }} aria-live="polite"><strong>Summary:</strong> {summary ?? "Loading…"}</p>
-                {ratings && <div>{ratings}</div>}
+              {isExpanded && <div style={{ paddingInline: 6, lineHeight: 1.35 }}>
+                <p style={{ margin: 0 }} aria-live="polite"><strong>Summary:</strong> {summary ?? "Loading…"}</p>
+                {ratings && <div><strong>Ratings:</strong> {ratings}</div>}
                 <div><strong>Type:</strong> {showValue(item.type)}</div>
                 <div><strong>Streaming (US subscription):</strong> {showValue(field(item, "streaming_service", "streamingService"))}</div>
                 <div><strong>Cast:</strong> {showValue(Array.isArray(cast) ? cast.join(", ") : cast)}</div>
@@ -266,7 +266,7 @@ export default function Home() {
                 </div>
                 {item.comment && <div style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}><strong>Comment:</strong> {item.comment}</div>}
                 {commentDraft !== null && (
-                  <form onSubmit={(event) => saveComment(event, item)} style={{ display: "grid", gap: 5, margin: "6px 0" }}>
+                  <form onSubmit={(event) => saveComment(event, item)} style={{ display: "grid" }}>
                     <label htmlFor="saved-comment"><strong>Comment (optional)</strong></label>
                     <textarea id="saved-comment" value={commentDraft} onChange={(event) => setCommentDraft(event.target.value)}
                       maxLength={500} rows={2} disabled={loading} style={inputStyle} />
@@ -277,7 +277,7 @@ export default function Home() {
                   </form>
                 )}
                 {commentStatus && <div role="status">{commentStatus}</div>}
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 5 }}>
+                <div style={{ display: "flex", flexWrap: "wrap" }}>
                   {commentDraft === null && (
                     <button type="button" disabled={loading} style={buttonStyle}
                       onClick={() => { setCommentDraft(item.comment ?? ""); setCommentStatus(""); }}>
