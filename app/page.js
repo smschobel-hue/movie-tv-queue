@@ -151,6 +151,7 @@ export default function Home() {
       setMatches([]);
       setTitle("");
       setComment("");
+      setSavedSearch("");
       openEntry(null);
       setMessage("Added successfully.");
       await loadQueue();
@@ -183,6 +184,8 @@ export default function Home() {
 
   const savedSearchTerm = savedSearch.trim().toLocaleLowerCase();
   const filteredQueue = queue.filter((item) => item.title.toLocaleLowerCase().includes(savedSearchTerm));
+  const hasSearchMatches = Boolean(savedSearchTerm && filteredQueue.length);
+  const displayedQueue = hasSearchMatches ? filteredQueue : queue;
   const inputStyle = { width: "100%", boxSizing: "border-box", padding: 8, fontSize: 16 };
   const buttonStyle = { padding: "12px 20px", fontSize: 16, cursor: "pointer" };
   const entryActionStyle = { ...buttonStyle, padding: "5px 9px", fontSize: 14 };
@@ -227,8 +230,11 @@ export default function Home() {
       <p>Titles remain until a user removes them. Removals apply to everyone. The list refreshes every 30 seconds.</p>
       <label htmlFor="saved-search" style={{ display: "block", fontWeight: "bold", marginBottom: 6 }}>Search saved titles</label>
       <input id="saved-search" type="search" disabled={loading} value={savedSearch} onChange={(event) => { setSavedSearch(event.target.value); openEntry(null); }} placeholder="Find a title in the entire queue" style={inputStyle} />
-      <p role="status">{filteredQueue.length} {savedSearchTerm ? "matching" : "saved"} {filteredQueue.length === 1 ? "title" : "titles"}.</p>
-      {filteredQueue.length === 0 ? <p>{queue.length ? "No saved titles match your search." : "No titles have been added yet."}</p> : filteredQueue.map((item, index) => {
+      <p role="status">
+        {savedSearchTerm && !hasSearchMatches && "No saved titles match your search. "}
+        {displayedQueue.length} {hasSearchMatches ? "matching" : "saved"} {displayedQueue.length === 1 ? "title" : "titles"}.
+      </p>
+      {displayedQueue.length === 0 ? <p>No titles have been added yet.</p> : displayedQueue.map((item, index) => {
         const year = field(item, "release_year", "year");
         const cast = field(item, "cast_members", "cast");
         const imdb = field(item, "imdb_rating", "imdbRating");
@@ -250,7 +256,7 @@ export default function Home() {
               <button type="button" aria-expanded={isExpanded} aria-controls={detailsId}
                 disabled={loading} onClick={() => openEntry(isExpanded ? null : item.id)}
                 style={{ width: "100%", minHeight: 44, padding: "5px 6px", border: 0, background: "transparent", color: "inherit", textAlign: "left", font: "inherit", fontSize: 16, overflowWrap: "anywhere", cursor: "pointer" }}>
-                {!savedSearchTerm && `${index + 1}. `}{item.title}{year ? ` (${year})` : ""}
+                {!hasSearchMatches && `${index + 1}. `}{item.title}{year ? ` (${year})` : ""}
               </button>
             </h3>
             <div id={detailsId} hidden={!isExpanded}>

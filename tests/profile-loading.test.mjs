@@ -99,6 +99,9 @@ test('the full queue is visible and returns after saved search', async () => {
  assert.ok(tree.root.findAllByType('button').every(button => !button.children.some(child => child === 'Show More' || child === 'Show Less')));
  await search('Title 1');
  assert.deepEqual(headings(), ['Title 1']);
+ await search('No matches');
+ assert.deepEqual(headings(), expected);
+ assert.match(JSON.stringify(tree.toJSON()), /No saved titles match your search/);
  await search('');
  assert.deepEqual(headings(), expected);
  await act(async () => tree.unmount());
@@ -176,5 +179,33 @@ test('expanding a saved title displays its TMDb summary', async () => {
  await act(async () => series.props.onClick());
  assert.match(JSON.stringify(tree.toJSON()), /No summary available/);
  assert.doesNotMatch(JSON.stringify(tree.toJSON()), /A saved movie synopsis/);
+ await act(async () => tree.unmount());
+});
+
+test('adding a title clears the saved search and restores the full numbered queue', async () => {
+ const rows = Array.from({ length: 11 }, (_, index) => ({ id: 11 - index, title: `Title ${11 - index}` }));
+ const added = { id: 12, title: 'Brokeback Mountain' };
+ globalThis.fetch = async (url, options) => {
+  if (url === '/api/profile') return Response.json({ name: 'Steve' });
+  if (options?.method !== 'POST') return Response.json(rows);
+  if (!JSON.parse(options.body).tmdbId) {
+   return Response.json({ needsSelection: true, matches: [{ title: added.title, tmdbId: 142, mediaType: 'movie' }] });
+  }
+  rows.unshift(added);
+  return Response.json(added, { status: 201 });
+ };
+ let tree;
+ await act(async () => { tree = TestRenderer.create(React.createElement(Home)); });
+ const input = id => tree.root.findByProps({ id });
+ const change = (id, value) => act(async () => input(id).props.onChange({ target: { value } }));
+ await change('saved-search', 'Brokeback Mountain');
+ await change('media-title', 'Brokeback Mountain');
+ await act(async () => tree.root.findByType('form').props.onSubmit({ preventDefault() {} }));
+ const confirm = tree.root.findAllByType('button').find(button => button.children.includes('Add this title'));
+ await act(async () => confirm.props.onClick());
+ assert.equal(input('saved-search').props.value, '');
+ const headings = tree.root.findAllByType('h3').map(heading => heading.findByType('button').children.join(''));
+ assert.equal(headings.length, 12);
+ assert.deepEqual(headings, rows.map((row, index) => `${index + 1}. ${row.title}`));
  await act(async () => tree.unmount());
 });
