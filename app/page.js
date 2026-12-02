@@ -23,6 +23,7 @@ export default function Home() {
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const [savedSearch, setSavedSearch] = useState("");
+  const savedSearchInput = useRef(null);
   const [matches, setMatches] = useState([]);
   const nameEdited = useRef(false);
   const [nameStatus, setNameStatus] = useState("");
@@ -90,6 +91,12 @@ export default function Home() {
     setSummary(null);
     setCommentDraft(null);
     setCommentStatus("");
+  }
+
+  function clearSavedSearch() {
+    setSavedSearch("");
+    openEntry(null);
+    savedSearchInput.current?.focus();
   }
 
   async function saveComment(item, value) {
@@ -229,7 +236,18 @@ export default function Home() {
       <h2>Queue</h2>
       <p>Titles remain until a user removes them. Removals apply to everyone. The list refreshes every 30 seconds.</p>
       <label htmlFor="saved-search" style={{ display: "block", fontWeight: "bold", marginBottom: 6 }}>Search saved titles</label>
-      <input id="saved-search" type="search" disabled={loading} value={savedSearch} onChange={(event) => { setSavedSearch(event.target.value); openEntry(null); }} placeholder="Find a title in the entire queue" style={inputStyle} />
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <input id="saved-search" ref={savedSearchInput} type="search" disabled={loading} value={savedSearch}
+          onChange={(event) => { setSavedSearch(event.target.value); openEntry(null); }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && savedSearch) {
+              event.preventDefault();
+              clearSavedSearch();
+            }
+          }}
+          placeholder="Find a title in the entire queue" style={{ ...inputStyle, flex: "1 1 180px" }} />
+        {savedSearch && <button type="button" disabled={loading} onClick={clearSavedSearch} style={entryActionStyle}>Back to full queue</button>}
+      </div>
       <p role="status">
         {savedSearchTerm && !hasSearchMatches && "No saved titles match your search. "}
         {displayedQueue.length} {hasSearchMatches ? "matching" : "saved"} {displayedQueue.length === 1 ? "title" : "titles"}.

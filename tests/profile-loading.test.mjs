@@ -102,8 +102,14 @@ test('the full queue is visible and returns after saved search', async () => {
  await search('No matches');
  assert.deepEqual(headings(), expected);
  assert.match(JSON.stringify(tree.toJSON()), /No saved titles match your search/);
- await search('');
+ const backButton = () => tree.root.findAllByType('button').find(button => button.children.includes('Back to full queue'));
+ await act(async () => backButton().props.onClick());
  assert.deepEqual(headings(), expected);
+ assert.equal(backButton(), undefined);
+ await search('Title 1');
+ await act(async () => tree.root.findByProps({ id: 'saved-search' }).props.onKeyDown({ key: 'Escape', preventDefault() {} }));
+ assert.deepEqual(headings(), expected);
+ assert.equal(tree.root.findByProps({ id: 'saved-search' }).props.value, '');
  await act(async () => tree.unmount());
 });
 
