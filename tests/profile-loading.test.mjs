@@ -145,3 +145,23 @@ test('an existing entry supports add, edit, cancel and clear without changing it
  assert.deepEqual(patches, ['First note', 'Revised note', ''].map(comment => ({id:'1',comment})));
  await act(async () => tree.unmount());
 });
+
+test('expanding a saved title displays its TMDb summary', async () => {
+ const rows = [{ id: 2, title: 'Movie' }, { id: 1, title: 'Series' }];
+ globalThis.fetch = async (url) => {
+  if (url === '/api/queue') return Response.json(rows);
+  if (url === '/api/queue?overview=2') return Response.json({ overview: 'A saved movie synopsis.' });
+  if (url === '/api/queue?overview=1') return Response.json({ overview: null });
+  return Response.json({ name: '' });
+ };
+ let tree;
+ await act(async () => { tree = TestRenderer.create(React.createElement(Home)); });
+ const [movie, series] = tree.root.findAllByType('h3').map(heading => heading.findByType('button'));
+ assert.doesNotMatch(JSON.stringify(tree.toJSON()), /A saved movie synopsis/);
+ await act(async () => movie.props.onClick());
+ assert.match(JSON.stringify(tree.toJSON()), /A saved movie synopsis/);
+ await act(async () => series.props.onClick());
+ assert.match(JSON.stringify(tree.toJSON()), /No summary available/);
+ assert.doesNotMatch(JSON.stringify(tree.toJSON()), /A saved movie synopsis/);
+ await act(async () => tree.unmount());
+});

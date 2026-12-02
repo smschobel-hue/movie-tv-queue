@@ -58,7 +58,25 @@ async function searchMatches(title) {
     .slice(0, 12);
 }
 
-export async function GET() {
+async function loadOverview(id) {
+  if (!/^[1-9]\d{0,18}$/.test(id)) return errorResponse("Invalid title ID", 400);
+  try {
+    const [entry] = await sql`SELECT tmdb_id, media_type FROM queue WHERE id = ${id}`;
+    if (!entry) return errorResponse("Title not found", 404);
+    if (!entry.tmdb_id || !["movie", "tv"].includes(entry.media_type)) {
+      return Response.json({ overview: null });
+    }
+    const details = await tmdb(`/${entry.media_type}/${entry.tmdb_id}`);
+    return Response.json({ overview: details.overview?.trim() || null });
+  } catch (error) {
+    console.error("Queue summary lookup failed:", error);
+    return errorResponse("Unable to load the summary", 502);
+  }
+}
+
+export async function GET(request) {
+  const overviewId = request ? new URL(request.url).searchParams.get("overview") : null;
+  if (overviewId !== null) return loadOverview(overviewId);
   try {
     const rows = await sql`SELECT * FROM queue ORDER BY created_at DESC NULLS LAST, id DESC`;
     return Response.json(rows);

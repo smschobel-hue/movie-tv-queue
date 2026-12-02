@@ -16,6 +16,7 @@ export default function Home() {
   const [title, setTitle] = useState("");
   const [comment, setComment] = useState("");
   const [expandedId, setExpandedId] = useState(null);
+  const [summary, setSummary] = useState(null);
   const [commentDraft, setCommentDraft] = useState(null);
   const [commentStatus, setCommentStatus] = useState("");
   const [queue, setQueue] = useState([]);
@@ -39,6 +40,19 @@ export default function Home() {
     window.addEventListener("focus", refresh);
     return () => { active = false; clearInterval(timer); window.removeEventListener("focus", refresh); };
   }, []);
+
+  useEffect(() => {
+    if (expandedId === null) return;
+    let active = true;
+    fetch(`/api/queue?overview=${encodeURIComponent(expandedId)}`, { signal: AbortSignal.timeout(15000) })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Unable to load the summary");
+        const { overview } = await response.json();
+        if (active) setSummary(overview || "No summary available.");
+      })
+      .catch(() => { if (active) setSummary("Unable to load the summary."); });
+    return () => { active = false; };
+  }, [expandedId]);
 
   async function saveName() {
     if (!name.trim()) return setNameStatus("Enter your name.");
@@ -73,6 +87,7 @@ export default function Home() {
 
   function openEntry(id) {
     setExpandedId(id);
+    setSummary(null);
     setCommentDraft(null);
     setCommentStatus("");
   }
@@ -240,6 +255,7 @@ export default function Home() {
             </h3>
             <div id={detailsId} hidden={!isExpanded}>
               {isExpanded && <div style={{ padding: "0 6px 8px", lineHeight: 1.35 }}>
+                <p style={{ margin: "0 0 8px" }} aria-live="polite"><strong>Summary:</strong> {summary ?? "Loading…"}</p>
                 {ratings && <div>{ratings}</div>}
                 <div><strong>Type:</strong> {showValue(item.type)}</div>
                 <div><strong>Streaming (US subscription):</strong> {showValue(field(item, "streaming_service", "streamingService"))}</div>
