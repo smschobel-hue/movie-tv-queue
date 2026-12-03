@@ -298,7 +298,7 @@ export default function Home() {
                 <div><strong>Comments:</strong></div>
                 {[...(item.comments ?? []), ...(item.comment ? [{ id: null, comment: item.comment }] : [])].map((entry) => (
                   <div key={entry.id ?? "legacy"} style={{ marginInlineStart: 16, overflowWrap: "anywhere" }}>
-                    <strong style={{ fontFamily: "system-ui, sans-serif", fontWeight: 500 }}>{entry.author || "Comment"}</strong>
+                    <strong style={{ fontFamily: "system-ui, sans-serif", fontWeight: 500, color: "#36536B" }}>{entry.author || "Comment"}</strong>
                     {entry.created_at && <> · <time dateTime={entry.created_at}>{new Date(entry.created_at).toLocaleString()}</time></>}
                     {": "}<span style={{ whiteSpace: "pre-wrap" }}>{entry.comment}</span>
                     {commentDraft === null && (
