@@ -314,7 +314,7 @@ export default function Home() {
                 {commentDraft !== null && (
                   <form onSubmit={(event) => { event.preventDefault(); saveComment(item, commentDraft.value, commentDraft.id); }} style={{ display: "grid" }}>
                     <label htmlFor="saved-comment"><strong>Comment (optional)</strong></label>
-                    <textarea id="saved-comment" value={commentDraft.value} onChange={(event) => setCommentDraft({ ...commentDraft, value: event.target.value })}
+                    <textarea id="saved-comment" autoFocus value={commentDraft.value} onChange={(event) => setCommentDraft({ ...commentDraft, value: event.target.value })}
                       maxLength={500} rows={2} disabled={loading} style={inputStyle} />
                     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                       <button type="submit" disabled={loading} style={entryActionStyle}>Save comment</button>
