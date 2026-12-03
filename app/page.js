@@ -295,18 +295,19 @@ export default function Home() {
                   <strong>Added by:</strong> {showValue(field(item, "added_by", "addedBy"))}
                   {item.created_at && ` · ${new Date(item.created_at).toLocaleString()}`}
                 </div>
+                <div><strong>Comments:</strong></div>
                 {[...(item.comments ?? []), ...(item.comment ? [{ id: null, comment: item.comment }] : [])].map((entry) => (
-                  <div key={entry.id ?? "legacy"} style={{ borderTop: "1px solid #ddd", overflowWrap: "anywhere" }}>
+                  <div key={entry.id ?? "legacy"} style={{ marginInlineStart: 16, overflowWrap: "anywhere" }}>
                     <strong>{entry.author || "Comment"}</strong>
                     {entry.created_at && <> · <time dateTime={entry.created_at}>{new Date(entry.created_at).toLocaleString()}</time></>}
                     {": "}<span style={{ whiteSpace: "pre-wrap" }}>{entry.comment}</span>
                     {commentDraft === null && (
-                      <>
-                        <button type="button" disabled={loading} style={entryActionStyle}
-                          onClick={() => { setCommentDraft({ id: entry.id, value: entry.comment }); setCommentStatus(""); }}>Edit comment</button>
-                        <button type="button" disabled={loading} style={entryActionStyle}
-                          onClick={() => saveComment(item, "", entry.id)}>Remove comment</button>
-                      </>
+                      <div style={{ display: "flex", columnGap: 4 }}>
+                        <button type="button" aria-label="Edit comment" disabled={loading} style={entryActionStyle}
+                          onClick={() => { setCommentDraft({ id: entry.id, value: entry.comment }); setCommentStatus(""); }}>Edit</button>
+                        <button type="button" aria-label="Remove comment" disabled={loading} style={entryActionStyle}
+                          onClick={() => saveComment(item, "", entry.id)}>Remove</button>
+                      </div>
                     )}
                   </div>
                 ))}
