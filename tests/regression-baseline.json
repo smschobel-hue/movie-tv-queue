@@ -17,6 +17,6 @@
   {
     "id": "RC4-004",
     "scenario": "Clear or remove an existing comment",
-    "expected": "Blank saves and Remove comment clear only the comment. The title stays in the same position after reload."
+    "expected": "Named, timestamped comments appear newest first. Editing retains posting time and order. Clearing or removing a comment keeps the title after reload."
   }
 ]

@@ -65,7 +65,7 @@ test('ratings share one line and omit missing values, while preserving a real TM
  assert.match(addedBy[0], /Steve · /);
  assert.ok(addedBy[0].includes(new Date(rows[0].created_at).toLocaleString()));
  assert.ok(lines(articles[0]).every(line => !line.startsWith('Added:')));
- assert.ok(lines(articles[0]).includes('Comment: Great pick'));
+ assert.ok(details(articles[0]).findAllByType('span').some(span => span.children.includes('Great pick')));
  await act(async () => rowButton(articles[1]).props.onClick());
  assert.equal(details(articles[0]).props.hidden, true);
  assert.deepEqual(lines(articles[1]).filter(line => /IMDb|RT |TMDB/.test(line)), ['Ratings: TMDB 0.0']);
@@ -129,65 +129,81 @@ test('[RC4-002] Back to full queue and Escape restore the numbered queue', async
  });
 });
 
-test('[RC4-004] An existing entry supports add, edit, cancel and clear without changing its position', async () => {
- const rows = [{id:2,title:'Latest'}, {id:1,title:'Existing',created_at:'2026-11-01T12:00:00Z'}];
- const patches = [];
+test('[RC4-004] Comments can be added, edited, or cleared without moving the title', async () => {
+ const originalTime = '2026-12-02T16:45:00Z';
+ const postedTime = '2026-12-03T16:45:00Z';
+ const rows = [{ id: 2, title: 'Latest' }, { id: 1, title: 'Existing', comment: 'Legacy note', comments: [
+  { id: '1', author: 'Pat', created_at: originalTime, comment: 'Earlier note' },
+ ] }];
+ const entry = rows[1];
  globalThis.fetch = async (url, options) => {
-  if (url === '/api/profile') return Response.json({name:'Steve'});
+  if (url === '/api/profile') return Response.json({ name: 'Steve' });
+  if (url.startsWith('/api/queue?overview=')) return Response.json({ overview: null });
   assert.notEqual(options?.method, 'DELETE');
-  if (options?.method !== 'PATCH') return Response.json(rows);
-  const patch = JSON.parse(options.body);
-  patches.push(patch);
-  rows[1].comment = patch.comment.trim() || null;
-  return Response.json({id:1, comment:rows[1].comment});
+  if (!options?.method) return Response.json(rows);
+  const body = JSON.parse(options.body);
+  if (options.method === 'POST') {
+   assert.deepEqual(body, { queueId: '1', author: 'Steve', comment: 'New note' });
+   const posted = { id: '2', author: body.author, comment: body.comment, created_at: postedTime };
+   entry.comments.unshift(posted);
+   return Response.json(posted, { status: 201 });
+  }
+  assert.equal(options.method, 'PATCH');
+  assert.equal(body.id, '1');
+  const index = entry.comments.findIndex(comment => comment.id === body.commentId);
+  if (body.commentId === undefined) {
+   entry.comment = body.comment || null;
+   return Response.json({ id: '1', comment: entry.comment });
+  }
+  assert.ok(index >= 0);
+  if (!body.comment.trim()) {
+   entry.comments.splice(index, 1);
+   return Response.json({ id: body.commentId });
+  }
+  entry.comments[index].comment = body.comment;
+  return Response.json(entry.comments[index]);
  };
  let tree;
  await act(async () => { tree = TestRenderer.create(React.createElement(Home)); });
- const article = tree.root.findAllByType('article')[1];
- const row = article.findByType('h3').findByType('button');
- const button = label => article.findAllByType('button').find(candidate => candidate.children.includes(label));
- const click = label => act(async () => button(label).props.onClick());
- const edit = value => act(async () => article.findByType('textarea').props.onChange({target:{value}}));
- const save = () => act(async () => article.findByType('form').props.onSubmit({preventDefault(){}}));
- await act(async () => row.props.onClick());
- assert.equal(button('Remove comment'), undefined);
- assert.ok(button('Remove title'));
+ const article = () => tree.root.findAllByType('article')[1];
+ const button = (label, index = 0) => article().findAllByType('button').filter(button => button.children.includes(label))[index];
+ const click = (label, index) => act(async () => button(label, index).props.onClick());
+ const edit = value => act(async () => article().findByType('textarea').props.onChange({ target: { value } }));
+ const save = () => act(async () => article().findByType('form').props.onSubmit({ preventDefault() {} }));
+ const open = () => act(async () => article().findByType('h3').findByType('button').props.onClick());
+ const times = () => article().findAllByType('time').map(time => time.props.dateTime);
+ const rendered = () => JSON.stringify(article().findAllByType('span').map(span => span.children));
+ await open();
+ assert.deepEqual(times(), [originalTime]);
+ assert.match(rendered(), /Legacy note/);
  await click('Add comment');
  assert.equal(button('Remove title'), undefined);
- await edit('First note');
+ await edit('New note');
  await save();
- assert.ok(button('Edit comment'));
- assert.match(JSON.stringify(tree.toJSON()), /First note/);
- await click('Edit comment');
- assert.equal(article.findByType('textarea').props.value, 'First note');
- await edit('Canceled draft');
+ assert.deepEqual(times(), [postedTime, originalTime]);
+ assert.ok(article().findAllByType('strong').some(label => label.children.includes('Steve')));
+ await click('Edit comment', 1);
+ await edit('Canceled edit');
  await click('Cancel');
- assert.equal(patches.length, 1);
- await click('Edit comment');
- await edit('Revised note');
+ assert.match(rendered(), /Earlier note/);
+ await click('Edit comment', 1);
+ await edit('Edited earlier note');
  await save();
- assert.match(JSON.stringify(tree.toJSON()), /Revised note/);
+ assert.deepEqual(times(), [postedTime, originalTime]);
+ assert.deepEqual(JSON.parse(rendered()), [['New note'], ['Edited earlier note'], ['Legacy note']]);
+ await click('Remove comment');
  await click('Edit comment');
- await edit('');
- await save();
- assert.ok(button('Add comment'));
- assert.equal(button('Remove comment'), undefined);
- assert.ok(!JSON.stringify(tree.toJSON()).includes('Revised note'));
- await click('Add comment');
- await edit('Remove this note');
+ await edit(' ');
  await save();
  await click('Remove comment');
- assert.ok(button('Add comment'));
  assert.equal(button('Remove comment'), undefined);
- assert.ok(!JSON.stringify(tree.toJSON()).includes('Remove this note'));
- assert.equal(row.children.join(''), '2. Existing');
- assert.deepEqual(patches, ['First note', 'Revised note', '', 'Remove this note', ''].map(comment => ({id:'1',comment})));
  await act(async () => tree.unmount());
  await act(async () => { tree = TestRenderer.create(React.createElement(Home)); });
- const reloadedTitle = tree.root.findAllByType('h3')[1].findByType('button');
- assert.equal(reloadedTitle.children.join(''), '2. Existing');
- await act(async () => reloadedTitle.props.onClick());
- assert.ok(tree.root.findAllByType('button').some(candidate => candidate.children.includes('Add comment')));
+ assert.equal(article().findByType('h3').findByType('button').children.join(''), '2. Existing');
+ await open();
+ assert.deepEqual(times(), []);
+ assert.ok(button('Add comment'));
+ assert.equal(button('Remove comment'), undefined);
  await act(async () => tree.unmount());
 });
 

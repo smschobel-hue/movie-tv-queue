@@ -99,19 +99,26 @@ export default function Home() {
     savedSearchInput.current?.focus();
   }
 
-  async function saveComment(item, value) {
+  async function saveComment(item, value, commentId) {
+    const isNew = commentId === undefined;
+    if (isNew && (!name.trim() || !value.trim())) {
+      setCommentStatus("Enter your name and a comment.");
+      return;
+    }
     setLoading(true);
     setCommentStatus("");
     try {
       const response = await fetch("/api/queue", {
-        method: "PATCH",
+        method: isNew ? "POST" : "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: String(item.id), comment: value }),
+        body: JSON.stringify(isNew
+          ? { queueId: String(item.id), author: name.trim(), comment: value }
+          : { id: String(item.id), commentId: commentId ?? undefined, comment: value }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Unable to save the comment");
-      setQueue((entries) => entries.map((entry) => entry.id === item.id ? { ...entry, comment: data.comment } : entry));
       setCommentDraft(null);
+      await loadQueue();
       setCommentStatus(data.comment ? "Comment saved." : "Comment cleared.");
     } catch (error) {
       setCommentStatus(error.message);
@@ -288,11 +295,25 @@ export default function Home() {
                   <strong>Added by:</strong> {showValue(field(item, "added_by", "addedBy"))}
                   {item.created_at && ` · ${new Date(item.created_at).toLocaleString()}`}
                 </div>
-                {item.comment && <div style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}><strong>Comment:</strong> {item.comment}</div>}
+                {[...(item.comments ?? []), ...(item.comment ? [{ id: null, comment: item.comment }] : [])].map((entry) => (
+                  <div key={entry.id ?? "legacy"} style={{ borderTop: "1px solid #ddd", overflowWrap: "anywhere" }}>
+                    <strong>{entry.author || "Comment"}</strong>
+                    {entry.created_at && <> · <time dateTime={entry.created_at}>{new Date(entry.created_at).toLocaleString()}</time></>}
+                    {": "}<span style={{ whiteSpace: "pre-wrap" }}>{entry.comment}</span>
+                    {commentDraft === null && (
+                      <>
+                        <button type="button" disabled={loading} style={entryActionStyle}
+                          onClick={() => { setCommentDraft({ id: entry.id, value: entry.comment }); setCommentStatus(""); }}>Edit comment</button>
+                        <button type="button" disabled={loading} style={entryActionStyle}
+                          onClick={() => saveComment(item, "", entry.id)}>Remove comment</button>
+                      </>
+                    )}
+                  </div>
+                ))}
                 {commentDraft !== null && (
-                  <form onSubmit={(event) => { event.preventDefault(); saveComment(item, commentDraft); }} style={{ display: "grid" }}>
+                  <form onSubmit={(event) => { event.preventDefault(); saveComment(item, commentDraft.value, commentDraft.id); }} style={{ display: "grid" }}>
                     <label htmlFor="saved-comment"><strong>Comment (optional)</strong></label>
-                    <textarea id="saved-comment" value={commentDraft} onChange={(event) => setCommentDraft(event.target.value)}
+                    <textarea id="saved-comment" value={commentDraft.value} onChange={(event) => setCommentDraft({ ...commentDraft, value: event.target.value })}
                       maxLength={500} rows={2} disabled={loading} style={inputStyle} />
                     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                       <button type="submit" disabled={loading} style={entryActionStyle}>Save comment</button>
@@ -304,12 +325,9 @@ export default function Home() {
                 <div style={{ display: "flex", flexWrap: "wrap" }}>
                   {commentDraft === null && (
                     <button type="button" disabled={loading} style={entryActionStyle}
-                      onClick={() => { setCommentDraft(item.comment ?? ""); setCommentStatus(""); }}>
-                      {item.comment ? "Edit comment" : "Add comment"}
+                      onClick={() => { setCommentDraft({ value: "" }); setCommentStatus(""); }}>
+                      Add comment
                     </button>
-                  )}
-                  {commentDraft === null && item.comment && (
-                    <button type="button" disabled={loading} onClick={() => saveComment(item, "")} style={entryActionStyle}>Remove comment</button>
                   )}
                   {commentDraft === null && (
                     <button type="button" disabled={loading} onClick={() => removeTitle(item)} style={{ ...entryActionStyle, marginInlineStart: "auto" }}>Remove title</button>

@@ -45,6 +45,26 @@ await test('optional comments validate and bind only on insertion', async () => 
    assert.equal(sqlCalls.at(-1).values.at(-1), expected);
  }
 });
+await test('comment history adds named posts and edits or clears one comment by title and comment ID', async () => {
+ const entry = { id:'4', author:'Steve', comment:'New note', created_at:'2026-12-03T16:45:00Z' };
+ queryResult = [entry];
+ const created = await POST(req({queueId:'3', author:' Steve ', comment:' New note '}));
+ assert.equal(created.status, 201);
+ assert.deepEqual(await created.json(), entry);
+ assert.match(sqlCalls.at(-1).text, /INSERT INTO queue_comments/);
+ assert.deepEqual(sqlCalls.at(-1).values, ['Steve', 'New note', '3']);
+ assert.equal((await POST(req({queueId:'3', author:'Steve', comment:'   '}))).status, 400);
+ const edited = await PATCH(req({id:'3', commentId:'4', comment:'Edited'}));
+ assert.equal(edited.status, 200);
+ assert.match(sqlCalls.at(-1).text, /SET comment = \? WHERE id = \? AND queue_id = \?/);
+ assert.deepEqual(sqlCalls.at(-1).values, ['Edited', '4', '3']);
+ assert.equal((await PATCH(req({id:'3', commentId:'4', comment:' '}))).status, 200);
+ assert.match(sqlCalls.at(-1).text, /DELETE FROM queue_comments WHERE id = \? AND queue_id = \?/);
+ assert.deepEqual(sqlCalls.at(-1).values, ['4', '3']);
+ assert.equal((await PATCH(req({id:'3', commentId:'bad', comment:' '}))).status, 400);
+ queryResult = [];
+ assert.equal((await PATCH(req({id:'3', commentId:'4', comment:'Edited'}))).status, 404);
+});
 await test('existing comments can be added, edited, or cleared without modifying other fields', async () => {
  for (const [draft, comment] of [[' New note ', 'New note'], ['Edited note', 'Edited note'], [' ', null]]) {
    queryResult = [{id:3, comment}];

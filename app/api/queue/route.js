@@ -78,12 +78,52 @@ export async function GET(request) {
   const overviewId = request ? new URL(request.url).searchParams.get("overview") : null;
   if (overviewId !== null) return loadOverview(overviewId);
   try {
-    const rows = await sql`SELECT * FROM queue ORDER BY created_at DESC NULLS LAST, id DESC`;
+    const rows = await sql`
+      SELECT queue.*, COALESCE(history.comments, '[]'::jsonb) AS comments
+      FROM queue
+      LEFT JOIN LATERAL (
+        SELECT jsonb_agg(
+          jsonb_build_object('id', id::text, 'comment', comment, 'author', author, 'created_at', created_at)
+          ORDER BY created_at DESC, id DESC
+        ) AS comments
+        FROM queue_comments WHERE queue_id = queue.id
+      ) AS history ON TRUE
+      ORDER BY created_at DESC NULLS LAST, id DESC
+    `;
     return Response.json(rows);
   } catch (error) {
     console.error("GET /api/queue failed:", error);
     return errorResponse("Failed to load queue", 500);
   }
+}
+
+function isValidId(id) {
+  return /^[1-9]\d{0,18}$/.test(id);
+}
+
+async function commentAuthor(request, fallback) {
+  const browserId = request.headers.get("cookie")?.match(
+    /(?:^|;\s*)movie_queue_browser=([\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})(?=;|$)/i
+  )?.[1];
+  if (!browserId) return fallback;
+  const [profile] = await sql`SELECT name FROM queue_profiles WHERE browser_id = ${browserId}`;
+  return profile?.name ?? fallback;
+}
+
+async function addComment(request, body) {
+  const queueId = String(body.queueId);
+  const name = typeof body.author === "string" ? body.author.trim() : "";
+  const comment = isValidComment(body.comment) ? body.comment.trim() : "";
+  if (!isValidId(queueId) || !name || name.length > 100 || !comment) {
+    return errorResponse("A title, name, and comment of up to 500 characters are required", 400);
+  }
+  const author = await commentAuthor(request, name);
+  const [added] = await sql`
+    INSERT INTO queue_comments (queue_id, author, comment)
+    SELECT id, ${author}, ${comment} FROM queue WHERE id = ${queueId}
+    RETURNING id::text, author, comment, created_at
+  `;
+  return added ? Response.json(added, { status: 201 }) : errorResponse("Title not found", 404);
 }
 
 export async function POST(request) {
@@ -92,6 +132,7 @@ export async function POST(request) {
     let body;
     try { body = await request.json(); } catch { return errorResponse("Invalid JSON", 400); }
     if (!body || typeof body !== "object" || Array.isArray(body)) return errorResponse("Invalid request", 400);
+    if (Object.hasOwn(body, "queueId")) return await addComment(request, body);
     const title = typeof body.title === "string" ? body.title.trim() : "";
     const addedBy = typeof body.addedBy === "string" ? body.addedBy.trim() : "";
     if (!title || !addedBy) return errorResponse("Name and title are required", 400);
@@ -133,20 +174,29 @@ export async function POST(request) {
     const { imdbRating, rottenTomatoesRating } = await omdbRatings({ title: canonicalTitle, year: releaseYear, mediaType, imdbId });
     const { tmdbRating, tmdbVoteCount } = tmdbRatings(details);
     const ratingsFetchedAt = new Date().toISOString();
+    const author = comment ? await commentAuthor(request, addedBy) : addedBy;
 
     // Unique metadata identity enforces duplicate prevention under concurrent requests.
     // Expression index also protects legacy rows with no TMDb identifier.
     const rows = await sql`
-      INSERT INTO queue (
-        title, type, release_year, streaming_service,
-        imdb_rating, rotten_tomatoes_rating, cast_members, added_by, tmdb_id, media_type,
-        tmdb_rating, tmdb_vote_count, ratings_fetched_at, comment
-      ) VALUES (
-        ${canonicalTitle}, ${mediaType === "tv" ? "TV" : "Movie"},
-        ${releaseYear}, ${streamingService},
-        ${imdbRating}, ${rottenTomatoesRating}, ${castMembers}, ${addedBy}, ${tmdbId}, ${mediaType},
-        ${tmdbRating}, ${tmdbVoteCount}, ${ratingsFetchedAt}, ${comment}
-      ) ON CONFLICT DO NOTHING RETURNING *
+      WITH added_title AS (
+        INSERT INTO queue (
+          title, type, release_year, streaming_service,
+          imdb_rating, rotten_tomatoes_rating, cast_members, added_by, tmdb_id, media_type,
+          tmdb_rating, tmdb_vote_count, ratings_fetched_at
+        ) VALUES (
+          ${canonicalTitle}, ${mediaType === "tv" ? "TV" : "Movie"},
+          ${releaseYear}, ${streamingService},
+          ${imdbRating}, ${rottenTomatoesRating}, ${castMembers}, ${addedBy}, ${tmdbId}, ${mediaType},
+          ${tmdbRating}, ${tmdbVoteCount}, ${ratingsFetchedAt}
+        ) ON CONFLICT DO NOTHING RETURNING *
+      ), initial_comment AS (
+        INSERT INTO queue_comments (queue_id, author, comment)
+        SELECT id, ${author}, note.comment FROM added_title
+        CROSS JOIN (VALUES (${comment}::text)) AS note(comment)
+        WHERE note.comment IS NOT NULL
+      )
+      SELECT * FROM added_title
     `;
     if (!rows.length) return errorResponse("This title is already in the queue", 409);
     return Response.json(rows[0], { status: 201 });
@@ -191,6 +241,14 @@ export async function PATCH(request) {
 
   try {
     const comment = body.comment.trim() || null;
+    if (body.commentId !== undefined) {
+      const commentId = String(body.commentId);
+      if (!isValidId(commentId)) return errorResponse("Invalid comment ID", 400);
+      const [entry] = comment === null
+        ? await sql`DELETE FROM queue_comments WHERE id = ${commentId} AND queue_id = ${id} RETURNING id::text`
+        : await sql`UPDATE queue_comments SET comment = ${comment} WHERE id = ${commentId} AND queue_id = ${id} RETURNING id::text, author, comment, created_at`;
+      return entry ? Response.json(entry) : errorResponse("Comment not found", 404);
+    }
     const rows = await sql`UPDATE queue SET comment = ${comment} WHERE id = ${id} RETURNING id, comment`;
     if (!rows.length) return errorResponse("Title not found", 404);
     return Response.json(rows[0]);
