@@ -162,6 +162,11 @@ export default function Home() {
         body: JSON.stringify(payload),
       });
       const data = await response.json();
+      if (response.status === 409) {
+        const row = Number.isInteger(data.position) ? ` (row #${data.position} in the full queue)` : "";
+        setMessage({ duplicate: true, text: `${data.error || "This title is already in the queue"}${row}.` });
+        return;
+      }
       if (!response.ok) throw new Error(data.error || "Unable to add title");
       if (data.needsSelection) {
         setMatches(data.matches || []);
@@ -230,7 +235,9 @@ export default function Home() {
           </div>
           {nameStatus && <div role="status">{nameStatus}</div>}
         </form>
-        {message && <p role="status" style={{ fontWeight: "bold" }}>{message}</p>}
+        {message && <p role="status" style={{ fontWeight: "bold", color: message.duplicate ? "#b91c1c" : undefined }}>
+          {message.text ?? message}
+        </p>}
         {matches.length > 0 && (
           <div style={{ marginTop: 18 }}>
             <h2 style={{ fontSize: 20 }}>Choose the correct title</h2>

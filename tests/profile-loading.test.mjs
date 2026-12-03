@@ -260,3 +260,25 @@ test('[RC4-003] Adding a title clears the saved search and restores the full num
  assert.deepEqual(headings, rows.map((row, index) => `${index + 1}. ${row.title}`));
  await act(async () => tree.unmount());
 });
+
+test('[RC4-005] A duplicate warning is red and identifies the full queue row', async () => {
+ globalThis.fetch = async (url, options) => {
+  if (url === '/api/profile') return Response.json({ name: 'Steve' });
+  if (!options?.method) return Response.json([{ id: 2, title: 'Latest' }, { id: 1, title: 'Existing' }]);
+  if (!JSON.parse(options.body).tmdbId) {
+   return Response.json({ needsSelection: true, matches: [{ title: 'Existing', tmdbId: 42, mediaType: 'movie' }] });
+  }
+  return Response.json({ error: 'This title is already in the queue', position: 2 }, { status: 409 });
+ };
+ let tree;
+ await act(async () => { tree = TestRenderer.create(React.createElement(Home)); });
+ await act(async () => tree.root.findByProps({ id: 'media-title' }).props.onChange({ target: { value: 'Existing' } }));
+ await act(async () => tree.root.findByType('form').props.onSubmit({ preventDefault() {} }));
+ const confirm = tree.root.findAllByType('button').find(button => button.children.includes('Add this title'));
+ await act(async () => confirm.props.onClick());
+ const warning = tree.root.findAllByProps({ role: 'status' }).find(node => node.children.join('').includes('already in the queue'));
+ assert.match(warning.children.join(''), /row #2 in the full queue/);
+ assert.equal(warning.props.style.color, '#b91c1c');
+ assert.equal(tree.root.findAllByType('article').length, 2);
+ await act(async () => tree.unmount());
+});

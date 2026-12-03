@@ -158,6 +158,7 @@ export async function POST(request) {
     if (!details.id || details.id !== tmdbId) return errorResponse("Selected title was not found", 404);
 
     const canonicalTitle = mediaType === "movie" ? details.title : details.name;
+    const canonicalType = mediaType === "tv" ? "TV" : "Movie";
     const date = mediaType === "movie" ? details.release_date : details.first_air_date;
     const releaseYear = date ? Number.parseInt(date.slice(0, 4), 10) || null : null;
     const castMembers = (details.credits?.cast || [])
@@ -185,7 +186,7 @@ export async function POST(request) {
           imdb_rating, rotten_tomatoes_rating, cast_members, added_by, tmdb_id, media_type,
           tmdb_rating, tmdb_vote_count, ratings_fetched_at
         ) VALUES (
-          ${canonicalTitle}, ${mediaType === "tv" ? "TV" : "Movie"},
+          ${canonicalTitle}, ${canonicalType},
           ${releaseYear}, ${streamingService},
           ${imdbRating}, ${rottenTomatoesRating}, ${castMembers}, ${addedBy}, ${tmdbId}, ${mediaType},
           ${tmdbRating}, ${tmdbVoteCount}, ${ratingsFetchedAt}
@@ -198,7 +199,22 @@ export async function POST(request) {
       )
       SELECT * FROM added_title
     `;
-    if (!rows.length) return errorResponse("This title is already in the queue", 409);
+    if (!rows.length) {
+      const [match] = await sql`
+        WITH ranked AS (
+          SELECT *, row_number() OVER (ORDER BY created_at DESC NULLS LAST, id DESC)::int AS position
+          FROM queue
+        )
+        SELECT position FROM ranked
+        WHERE (media_type = ${mediaType} AND tmdb_id = ${tmdbId})
+          OR (lower(btrim(title)) = lower(btrim(${canonicalTitle}))
+            AND lower(btrim(type)) = lower(btrim(${canonicalType}))
+            AND COALESCE(release_year, -1) = COALESCE(${releaseYear}::integer, -1))
+        ORDER BY (media_type = ${mediaType} AND tmdb_id = ${tmdbId}) DESC NULLS LAST, position
+        LIMIT 1
+      `;
+      return Response.json({ error: "This title is already in the queue", position: match?.position ?? null }, { status: 409 });
+    }
     return Response.json(rows[0], { status: 201 });
   } catch (error) {
     console.error("POST /api/queue failed:", error);

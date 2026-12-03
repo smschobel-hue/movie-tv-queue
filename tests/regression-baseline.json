@@ -18,5 +18,10 @@
     "id": "RC4-004",
     "scenario": "Clear or remove an existing comment",
     "expected": "Named, timestamped comments appear newest first. Editing retains posting time and order. Clearing or removing a comment keeps the title after reload."
+  },
+  {
+    "id": "RC4-005",
+    "scenario": "Select a title already in the queue",
+    "expected": "A red duplicate warning gives the title’s row number in the full newest-first queue."
   }
 ]

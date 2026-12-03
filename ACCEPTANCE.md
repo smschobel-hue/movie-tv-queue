@@ -96,6 +96,7 @@ Run `npm run test:regression` after installing the locked dependencies with `npm
 | RC4-002 | Exit a saved-title search | Back to full queue and Escape both restore the full numbered list. |
 | RC4-003 | Add Brokeback Mountain with a saved search active | The search clears and the title appears at #1, followed by the other 11 numbered titles. |
 | RC4-004 | Add, edit, and clear timestamped comments | Comments display the posting name and time, newest first. Edits keep the original posting position, and clearing a comment keeps the title after reload. |
+| RC4-005 | Select a title already in the queue | A red duplicate warning identifies its row in the full newest-first queue. |
 
 The executable baselines are in `tests/profile-loading.test.mjs`, with scenario and expected-result metadata in `tests/regression-baseline.json`. These component tests use deterministic fixtures and mocked API responses. The report marks a case **Pass** when its assertions pass, **Fail** when a case assertion fails, and **Blocked** when the test cannot run. Live Preview integration and visual comparisons are outside this component run.
 
