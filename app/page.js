@@ -11,6 +11,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+const searchWarningColor = "#b91c1c";
+
 export default function Home() {
   const [name, setName] = useState("");
   const [title, setTitle] = useState("");
@@ -152,6 +154,10 @@ export default function Home() {
     finally { setLoading(false); }
   }
 
+  function setSearchWarning(text) {
+    setMessage({ text });
+  }
+
   async function sendRequest(payload) {
     setLoading(true);
     setMessage("");
@@ -164,13 +170,13 @@ export default function Home() {
       const data = await response.json();
       if (response.status === 409) {
         const row = Number.isInteger(data.position) ? ` (row #${data.position})` : "";
-        setMessage({ duplicate: true, text: `${data.error || "This title is already in the queue"}${row}.` });
+        setSearchWarning(`${data.error || "This title is already in the queue"}${row}.`);
         return;
       }
       if (!response.ok) throw new Error(data.error || "Unable to add title");
       if (data.needsSelection) {
         setMatches(data.matches || []);
-        if (!data.matches?.length) setMessage("No matches found.");
+        if (!data.matches?.length) setSearchWarning("No matches found.");
         return;
       }
       setMatches([]);
@@ -182,7 +188,7 @@ export default function Home() {
       await loadQueue();
     } catch (error) {
       console.error(error);
-      setMessage(error.message || "Something went wrong.");
+      setSearchWarning(error.message || "Something went wrong.");
     } finally {
       setLoading(false);
     }
@@ -190,14 +196,14 @@ export default function Home() {
 
   function handleSubmit(event) {
     event.preventDefault();
-    if (!name.trim()) return setMessage("Please enter your name first.");
-    if (!title.trim()) return setMessage("Please enter a movie or TV series title.");
+    if (!name.trim()) return setSearchWarning("Please enter your name first.");
+    if (!title.trim()) return setSearchWarning("Please enter a movie or TV series title.");
     setMatches([]);
     sendRequest({ title: title.trim(), addedBy: name.trim(), comment });
   }
 
   function chooseMatch(match) {
-    if (!name.trim()) return setMessage("Please enter your name first.");
+    if (!name.trim()) return setSearchWarning("Please enter your name first.");
     sendRequest({
       title: match.title,
       comment,
@@ -235,7 +241,7 @@ export default function Home() {
           </div>
           {nameStatus && <div role="status">{nameStatus}</div>}
         </form>
-        {message && <p role="status" style={{ fontWeight: "bold", color: message.duplicate ? "#b91c1c" : undefined }}>
+        {message && <p role="status" style={{ fontWeight: "bold", color: message.text ? searchWarningColor : undefined }}>
           {message.text ?? message}
         </p>}
         {matches.length > 0 && (
@@ -269,7 +275,7 @@ export default function Home() {
         {savedSearch && <button type="button" disabled={loading} onClick={clearSavedSearch} style={entryActionStyle}>Back to full queue</button>}
       </div>
       <p role="status">
-        {savedSearchTerm && !hasSearchMatches && "No saved titles match your search. "}
+        {savedSearchTerm && !hasSearchMatches && <span style={{ color: searchWarningColor }}>No saved titles match your search. </span>}
         {displayedQueue.length} {hasSearchMatches ? "matching" : "saved"} {displayedQueue.length === 1 ? "title" : "titles"}.
       </p>
       {displayedQueue.length === 0 ? <p>No titles have been added yet.</p> : displayedQueue.map((item, index) => {

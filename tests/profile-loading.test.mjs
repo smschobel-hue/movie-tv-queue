@@ -110,7 +110,8 @@ test('[RC4-001] An unmatched saved-title search keeps the numbered queue visible
    assert.deepEqual(headings(), ['Title 1']);
    await search('No matches');
    assert.deepEqual(headings(), expected);
-   assert.match(JSON.stringify(tree.toJSON()), /No saved titles match your search/);
+   const warning = tree.root.findAllByType('span').find(span => span.children.join('').includes('No saved titles match your search'));
+   assert.equal(warning.props.style.color, '#b91c1c');
  });
 });
 
@@ -265,15 +266,23 @@ test('[RC4-005] A duplicate warning is red and identifies the full queue row', a
  globalThis.fetch = async (url, options) => {
   if (url === '/api/profile') return Response.json({ name: 'Steve' });
   if (!options?.method) return Response.json([{ id: 2, title: 'Latest' }, { id: 1, title: 'Existing' }]);
-  if (!JSON.parse(options.body).tmdbId) {
+  const payload = JSON.parse(options.body);
+  if (payload.title === 'No matches') return Response.json({ error: 'No matching movie or TV series was found' }, { status: 404 });
+  if (!payload.tmdbId) {
    return Response.json({ needsSelection: true, matches: [{ title: 'Existing', tmdbId: 42, mediaType: 'movie' }] });
   }
   return Response.json({ error: 'This title is already in the queue', position: 2 }, { status: 409 });
  };
  let tree;
  await act(async () => { tree = TestRenderer.create(React.createElement(Home)); });
- await act(async () => tree.root.findByProps({ id: 'media-title' }).props.onChange({ target: { value: 'Existing' } }));
- await act(async () => tree.root.findByType('form').props.onSubmit({ preventDefault() {} }));
+ const search = async title => {
+  await act(async () => tree.root.findByProps({ id: 'media-title' }).props.onChange({ target: { value: title } }));
+  await act(async () => tree.root.findByType('form').props.onSubmit({ preventDefault() {} }));
+ };
+ await search('No matches');
+ const noMatches = tree.root.findAllByProps({ role: 'status' }).find(node => node.children.join('').includes('No matching movie'));
+ assert.equal(noMatches.props.style.color, '#b91c1c');
+ await search('Existing');
  const confirm = tree.root.findAllByType('button').find(button => button.children.includes('Add this title'));
  await act(async () => confirm.props.onClick());
  const warning = tree.root.findAllByProps({ role: 'status' }).find(node => node.children.join('').includes('already in the queue'));
