@@ -277,7 +277,7 @@ test('[RC4-005] A duplicate warning is red and identifies the full queue row', a
  const confirm = tree.root.findAllByType('button').find(button => button.children.includes('Add this title'));
  await act(async () => confirm.props.onClick());
  const warning = tree.root.findAllByProps({ role: 'status' }).find(node => node.children.join('').includes('already in the queue'));
- assert.match(warning.children.join(''), /row #2 in the full queue/);
+ assert.match(warning.children.join(''), /\(row #2\)\./);
  assert.equal(warning.props.style.color, '#b91c1c');
  assert.equal(tree.root.findAllByType('article').length, 2);
  await act(async () => tree.unmount());

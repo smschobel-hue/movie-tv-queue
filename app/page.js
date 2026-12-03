@@ -163,7 +163,7 @@ export default function Home() {
       });
       const data = await response.json();
       if (response.status === 409) {
-        const row = Number.isInteger(data.position) ? ` (row #${data.position} in the full queue)` : "";
+        const row = Number.isInteger(data.position) ? ` (row #${data.position})` : "";
         setMessage({ duplicate: true, text: `${data.error || "This title is already in the queue"}${row}.` });
         return;
       }
