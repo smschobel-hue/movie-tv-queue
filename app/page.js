@@ -12,6 +12,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const searchWarningColor = "#b91c1c";
+const buildTimestamp = process.env.NEXT_PUBLIC_BUILD_TIMESTAMP;
+const buildDate = buildTimestamp && new Intl.DateTimeFormat("en-US", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "America/New_York",
+}).format(new Date(buildTimestamp));
 
 export default function Home() {
   const [name, setName] = useState("");
@@ -358,7 +364,7 @@ export default function Home() {
           </article>
         );
       })}
-      <footer><p>Movie &amp; TV Queue v1.0.0-rc.4</p>
+      <footer><p>Movie &amp; TV Queue v1.0.0-rc.4{buildDate && <> · Built <time dateTime={buildTimestamp}>{buildDate} ET</time></>}</p>
         <p>Movie data: TMDB. Streaming availability: JustWatch via TMDB. IMDb &amp; Rotten Tomatoes ratings: OMDb. TMDB rating: TMDB.</p>
       </footer>
     </main>

@@ -10,7 +10,7 @@ const {transform}=require('next/dist/build/swc');
 const source=await readFile(new URL('../app/page.js',import.meta.url),'utf8');
 const compiled=await transform(source,{filename:'page.js',jsc:{parser:{syntax:'ecmascript',jsx:true},transform:{react:{runtime:'automatic'}}},module:{type:'commonjs'}});
 const module={exports:{}};
-vm.runInNewContext(compiled.code,{module,exports:module.exports,require,fetch:(...args)=>globalThis.fetch(...args),AbortSignal,console,setInterval:()=>1,clearInterval(){},window:{addEventListener(){},removeEventListener(){}},document:{visibilityState:'visible'}});
+vm.runInNewContext(compiled.code,{module,exports:module.exports,require,process:{env:{NEXT_PUBLIC_BUILD_TIMESTAMP:'2026-12-03T19:15:00.000Z'}},fetch:(...args)=>globalThis.fetch(...args),AbortSignal,console,setInterval:()=>1,clearInterval(){},window:{addEventListener(){},removeEventListener(){}},document:{visibilityState:'visible'}});
 const Home=module.exports.default;
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 for(const failure of ['network','http','invalid-json']) {
@@ -289,5 +289,15 @@ test('[RC4-005] A duplicate warning is red and identifies the full queue row', a
  assert.match(warning.children.join(''), /\(row #2\)\./);
  assert.equal(warning.props.style.color, '#b91c1c');
  assert.equal(tree.root.findAllByType('article').length, 2);
+ await act(async () => tree.unmount());
+});
+
+test('the footer identifies the build time in Eastern time', async () => {
+ globalThis.fetch = async url => Response.json(url === '/api/queue' ? [] : { name: '' });
+ let tree;
+ await act(async () => { tree = TestRenderer.create(React.createElement(Home)); });
+ const buildTime = tree.root.findByType('footer').findByType('time');
+ assert.equal(buildTime.props.dateTime, '2026-12-03T19:15:00.000Z');
+ assert.match(buildTime.children.join(''), /Dec 3, 2026.*2:15.*PM ET/);
  await act(async () => tree.unmount());
 });
