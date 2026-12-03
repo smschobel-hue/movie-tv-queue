@@ -9,7 +9,7 @@
  */
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export default function Home() {
   const [name, setName] = useState("");
@@ -18,6 +18,12 @@ export default function Home() {
   const [expandedId, setExpandedId] = useState(null);
   const [summary, setSummary] = useState(null);
   const [commentDraft, setCommentDraft] = useState(null);
+  const focusCommentEditor = useCallback((editor) => {
+    if (!editor) return;
+    editor.focus();
+    const end = editor.value.length;
+    editor.setSelectionRange(end, end);
+  }, []);
   const [commentStatus, setCommentStatus] = useState("");
   const [queue, setQueue] = useState([]);
   const [message, setMessage] = useState("");
@@ -314,7 +320,7 @@ export default function Home() {
                 {commentDraft !== null && (
                   <form onSubmit={(event) => { event.preventDefault(); saveComment(item, commentDraft.value, commentDraft.id); }} style={{ display: "grid" }}>
                     <label htmlFor="saved-comment"><strong>Comment (optional)</strong></label>
-                    <textarea id="saved-comment" autoFocus value={commentDraft.value} onChange={(event) => setCommentDraft({ ...commentDraft, value: event.target.value })}
+                    <textarea id="saved-comment" ref={focusCommentEditor} value={commentDraft.value} onChange={(event) => setCommentDraft({ ...commentDraft, value: event.target.value })}
                       maxLength={500} rows={2} disabled={loading} style={inputStyle} />
                     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                       <button type="submit" disabled={loading} style={entryActionStyle}>Save comment</button>
