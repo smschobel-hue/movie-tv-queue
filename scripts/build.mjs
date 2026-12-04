@@ -22,7 +22,13 @@ const overlay = Buffer.from(`<svg width="512" height="512" xmlns="http://www.w3.
 </g></svg>`);
 const icon = await sharp(artwork).composite([{ input: overlay }]).png().toBuffer();
 for (const size of [152, 167, 180, 192, 512]) {
-  await sharp(icon).resize(size).png().toFile("public" + directory + "/" + size + ".png");
+  const png = await sharp(icon).resize(size).flatten({ background: "#152c52" }).png().toBuffer();
+  await writeFile("public" + directory + "/" + size + ".png", png);
+  if (size <= 180) {
+    await writeFile(`public/apple-touch-icon-${size}x${size}.png`, png);
+    const filename = size === 180 ? "apple-touch-icon.png" : `apple-touch-icon-${size}.png`;
+    await writeFile("public/" + filename, png);
+  }
 }
 const manifest = JSON.parse(await readFile("public/manifest.webmanifest", "utf8"));
 manifest.name += " " + caption + " " + date + " " + time + " ET";
