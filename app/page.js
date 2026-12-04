@@ -40,6 +40,9 @@ export default function Home() {
   const savedSearchInput = useRef(null);
   const [matches, setMatches] = useState([]);
   const nameEdited = useRef(false);
+  const nameInput = useRef(null);
+  const savedName = useRef(null);
+  const [nameRequired, setNameRequired] = useState(false);
   const [nameStatus, setNameStatus] = useState("");
 
   useEffect(() => {
@@ -47,7 +50,12 @@ export default function Home() {
     fetch("/api/profile", { cache: "no-store", signal: AbortSignal.timeout(10000) }).then(async (response) => {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Unable to load your name");
-      if (active && !nameEdited.current) setName(data.name || "");
+      if (!active) return;
+      savedName.current ??= data.name || "";
+      if (!nameEdited.current) {
+        setName(savedName.current);
+        if (savedName.current) setNameRequired(false);
+      }
     }).catch(() => { if (active) setNameStatus("Unable to load your saved name. Enter your name to continue; you can try Save name again."); });
     loadQueue();
     const refresh = () => { if (document.visibilityState === "visible") loadQueue(); };
@@ -70,16 +78,22 @@ export default function Home() {
   }, [expandedId]);
 
   async function saveName() {
-    if (!name.trim()) return setNameStatus("Enter your name.");
+    const enteredName = name.trim();
+    if (!enteredName) return setNameStatus("Enter your name.");
     try {
       const response = await fetch("/api/profile", {
         method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim() }),
+        body: JSON.stringify({ name: enteredName }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Unable to save name");
+      savedName.current = enteredName;
       setNameStatus("Name saved.");
-    } catch (error) { setNameStatus(error.message); }
+      return true;
+    } catch (error) {
+      setNameStatus(error.message);
+      return false;
+    }
   }
 
   async function loadQueue() {
@@ -97,6 +111,7 @@ export default function Home() {
   function handleNameChange(event) {
     nameEdited.current = true;
     setName(event.target.value);
+    setNameRequired(false);
     setNameStatus("");
   }
 
@@ -168,6 +183,7 @@ export default function Home() {
     setLoading(true);
     setMessage("");
     try {
+      if (payload.addedBy !== savedName.current && !await saveName()) return;
       const response = await fetch("/api/queue", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -200,16 +216,24 @@ export default function Home() {
     }
   }
 
-  function handleSubmit(event) {
+  function promptForName() {
+    setMessage("");
+    setNameStatus("");
+    setNameRequired(true);
+    nameInput.current?.focus();
+  }
+
+  async function handleSubmit(event) {
     event.preventDefault();
-    if (!name.trim()) return setSearchWarning("Please enter your name first.");
+    const enteredName = name.trim();
+    if (!enteredName) return promptForName();
     if (!title.trim()) return setSearchWarning("Please enter a movie or TV series title.");
     setMatches([]);
-    sendRequest({ title: title.trim(), addedBy: name.trim(), comment });
+    await sendRequest({ title: title.trim(), addedBy: enteredName, comment });
   }
 
   function chooseMatch(match) {
-    if (!name.trim()) return setSearchWarning("Please enter your name first.");
+    if (!name.trim()) return promptForName();
     sendRequest({
       title: match.title,
       comment,
@@ -240,10 +264,14 @@ export default function Home() {
           <label htmlFor="entry-comment"><strong>Comment (optional)</strong></label>
           <textarea id="entry-comment" value={comment} onChange={(event) => setComment(event.target.value)} maxLength={500} rows={2} style={inputStyle} />
           <label htmlFor="user-name"><strong>Your name</strong></label>
-          <input id="user-name" type="text" value={name} onChange={handleNameChange} placeholder="Enter your name" maxLength={100} style={inputStyle} />
+          <input id="user-name" ref={nameInput} aria-invalid={nameRequired || undefined}
+            aria-describedby={nameRequired ? "name-required" : undefined} type="text" value={name} onChange={handleNameChange} placeholder="Enter your name" maxLength={100} style={inputStyle} />
+          {nameRequired && <div id="name-required" role="alert" style={{ color: searchWarningColor }}>
+            Enter your name to search for a title to add.
+          </div>}
           <div style={{ display: "flex", flexWrap: "wrap" }}>
             <button type="submit" disabled={loading} style={buttonStyle}>{loading ? "Working..." : "Search"}</button>
-            <button type="button" onClick={saveName} style={buttonStyle}>Save name</button>
+            <button type="button" disabled={loading} onClick={saveName} style={buttonStyle}>Save name</button>
           </div>
           {nameStatus && <div role="status">{nameStatus}</div>}
         </form>

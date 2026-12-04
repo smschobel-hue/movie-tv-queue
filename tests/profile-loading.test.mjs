@@ -301,3 +301,52 @@ test('the footer identifies the build time in Eastern time', async () => {
  assert.match(buildTime.children.join(''), /Dec 3, 2026.*2:15.*PM ET/);
  await act(async () => tree.unmount());
 });
+
+test('catalog search focuses a missing name and saves it for later visits', async () => {
+ let persistedName = '';
+ let focusCount = 0;
+ const requests = [];
+ globalThis.fetch = async (url, options) => {
+  if (url === '/api/profile') {
+   if (options?.method === 'PUT') persistedName = JSON.parse(options.body).name;
+   return Response.json({ name: persistedName });
+  }
+  if (options?.method === 'POST') {
+   requests.push(JSON.parse(options.body));
+   return Response.json({ needsSelection: true, matches: [] });
+  }
+  return Response.json([{ id: 1, title: 'Saved title' }]);
+ };
+ let tree;
+ const mount = () => act(async () => {
+  tree = TestRenderer.create(React.createElement(Home), {
+   createNodeMock: element => element.props.id === 'user-name'
+    ? { focus() { focusCount++; } }
+    : null,
+  });
+ });
+ const input = id => tree.root.findByProps({ id });
+ const change = (id, value) => act(async () => input(id).props.onChange({ target: { value } }));
+ const submit = () => act(async () => tree.root.findByType('form').props.onSubmit({ preventDefault() {} }));
+
+ await mount();
+ await change('saved-search', 'Saved');
+ assert.ok(tree.root.findAllByProps({ role: "status" }).some(status => status.children.join("") === "1 matching title."));
+ await change('media-title', 'The Matrix');
+ await submit();
+ assert.equal(focusCount, 1);
+ assert.equal(input('media-title').props.value, 'The Matrix');
+ assert.equal(input('user-name').props['aria-invalid'], true);
+ assert.equal(input('name-required').children.join(''), 'Enter your name to search for a title to add.');
+ assert.equal(requests.length, 0);
+
+ await change('user-name', ' Steve ');
+ assert.equal(input('user-name').props['aria-invalid'], undefined);
+ await submit();
+ assert.equal(persistedName, 'Steve');
+ assert.deepEqual(requests, [{ title: 'The Matrix', addedBy: 'Steve', comment: '' }]);
+ await act(async () => tree.unmount());
+ await mount();
+ assert.equal(input('user-name').props.value, 'Steve');
+ await act(async () => tree.unmount());
+});
