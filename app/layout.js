@@ -8,8 +8,8 @@
  */
 export const metadata = {
   title: "Movie & TV Queue", description: "Our shared movie and TV watch list",
-  manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, title: "Watch Queue", statusBarStyle: "default" },
+  manifest: `${process.env.QUEUE_ICON_DIR}/manifest.webmanifest`,
+  appleWebApp: { capable: true, title: process.env.QUEUE_ICON_NAME, statusBarStyle: "default" },
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "any" },
@@ -17,7 +17,7 @@ export const metadata = {
       { url: "/favicon-32.png", sizes: "32x32", type: "image/png" },
       { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
     ],
-    apple: [180, 167, 152].map(size => ({ url: size === 180 ? "/apple-touch-icon.png" : `/apple-touch-icon-${size}.png`, sizes: `${size}x${size}`, type: "image/png" })),
+    apple: [180, 167, 152].map(size => ({ url: process.env.QUEUE_ICON_DIR ? `${process.env.QUEUE_ICON_DIR}/${size}.png` : size === 180 ? "/apple-touch-icon.png" : `/apple-touch-icon-${size}.png`, sizes: `${size}x${size}`, type: "image/png" })),
   },
 };
 export const viewport = { width: "device-width", initialScale: 1 };
