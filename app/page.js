@@ -41,6 +41,9 @@ export default function Home() {
   const [matches, setMatches] = useState([]);
   const nameEdited = useRef(false);
   const nameInput = useRef(null);
+  const titleInput = useRef(null);
+  const [profileReady, setProfileReady] = useState(false);
+  const [canEnterTitle, setCanEnterTitle] = useState(false);
   const savedName = useRef(null);
   const [nameRequired, setNameRequired] = useState(false);
   const [nameStatus, setNameStatus] = useState("");
@@ -52,11 +55,16 @@ export default function Home() {
       if (!response.ok) throw new Error(data.error || "Unable to load your name");
       if (!active) return;
       savedName.current ??= data.name || "";
+      if (savedName.current) setCanEnterTitle(true);
       if (!nameEdited.current) {
         setName(savedName.current);
         if (savedName.current) setNameRequired(false);
       }
-    }).catch(() => { if (active) setNameStatus("Unable to load your saved name. Enter your name to continue; you can try Save name again."); });
+    }).catch(() => {
+      if (active) setNameStatus("Unable to load your saved name. Enter your name to continue.");
+    }).finally(() => {
+      if (active) setProfileReady(true);
+    });
     loadQueue();
     const refresh = () => { if (document.visibilityState === "visible") loadQueue(); };
     const timer = setInterval(refresh, 30000);
@@ -77,6 +85,16 @@ export default function Home() {
     return () => { active = false; };
   }, [expandedId]);
 
+  useEffect(() => {
+    if (!profileReady) return;
+    if (!canEnterTitle) {
+      if (!document.activeElement || document.activeElement === document.body) nameInput.current?.focus();
+    } else if (!title && (!document.activeElement || document.activeElement === document.body
+      || nameInput.current?.form?.contains(document.activeElement))) {
+      titleInput.current?.focus();
+    }
+  }, [profileReady, canEnterTitle]);
+
   async function saveName() {
     const enteredName = name.trim();
     if (!enteredName) return setNameStatus("Enter your name.");
@@ -88,6 +106,7 @@ export default function Home() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Unable to save name");
       savedName.current = enteredName;
+      setCanEnterTitle(true);
       setNameStatus("Name saved.");
       return true;
     } catch (error) {
@@ -227,6 +246,12 @@ export default function Home() {
     event.preventDefault();
     const enteredName = name.trim();
     if (!enteredName) return promptForName();
+    if (!canEnterTitle) {
+      setLoading(true);
+      await saveName();
+      setLoading(false);
+      return;
+    }
     if (!title.trim()) return setSearchWarning("Please enter a movie or TV series title.");
     setMatches([]);
     await sendRequest({ title: title.trim(), addedBy: enteredName, comment });
@@ -260,18 +285,19 @@ export default function Home() {
       <section style={{ background: "#f5f5f5", padding: 12, borderRadius: 10, marginBottom: 16 }}>
         <form onSubmit={handleSubmit} style={{ display: "grid", gap: 5 }}>
           <label htmlFor="media-title"><strong>Movie or TV series</strong></label>
-          <input id="media-title" type="text" value={title} onChange={(event) => { setTitle(event.target.value); setMatches([]); }} placeholder="Enter title" maxLength={250} style={inputStyle} />
+          <input id="media-title" ref={titleInput} disabled={!canEnterTitle} type="text" value={title} onChange={(event) => { setTitle(event.target.value); setMatches([]); }} placeholder="Enter title" maxLength={250} style={inputStyle} />
           <label htmlFor="entry-comment"><strong>Comment (optional)</strong></label>
-          <textarea id="entry-comment" value={comment} onChange={(event) => setComment(event.target.value)} maxLength={500} rows={2} style={inputStyle} />
+          <textarea id="entry-comment" disabled={!canEnterTitle} value={comment} onChange={(event) => setComment(event.target.value)} maxLength={500} rows={2} style={inputStyle} />
+          {!canEnterTitle && <div>Enter your name and save it to start adding titles.</div>}
           <label htmlFor="user-name"><strong>Your name</strong></label>
           <input id="user-name" ref={nameInput} aria-invalid={nameRequired || undefined}
             aria-describedby={nameRequired ? "name-required" : undefined} type="text" value={name} onChange={handleNameChange} placeholder="Enter your name" maxLength={100} style={inputStyle} />
           {nameRequired && <div id="name-required" role="alert" style={{ color: searchWarningColor }}>
-            Enter your name to search for a title to add.
+            Enter your name to continue.
           </div>}
           <div style={{ display: "flex", flexWrap: "wrap" }}>
-            <button type="submit" disabled={loading} style={buttonStyle}>{loading ? "Working..." : "Search"}</button>
-            <button type="button" disabled={loading} onClick={saveName} style={buttonStyle}>Save name</button>
+            <button type="submit" disabled={loading} style={buttonStyle}>{loading ? "Working..." : canEnterTitle ? "Search" : "Save name"}</button>
+            {canEnterTitle && <button type="button" disabled={loading} onClick={saveName} style={buttonStyle}>Save name</button>}
           </div>
           {nameStatus && <div role="status">{nameStatus}</div>}
         </form>
