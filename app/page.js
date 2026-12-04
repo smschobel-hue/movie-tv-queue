@@ -10,6 +10,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 const searchWarningColor = "#b91c1c";
 const buildTimestamp = process.env.NEXT_PUBLIC_BUILD_TIMESTAMP;
@@ -18,6 +19,12 @@ const buildDate = buildTimestamp && new Intl.DateTimeFormat("en-US", {
   timeStyle: "short",
   timeZone: "America/New_York",
 }).format(new Date(buildTimestamp));
+
+function placeCaret(input) {
+  if (!input) return;
+  input.focus();
+  input.setSelectionRange(input.value.length, input.value.length);
+}
 
 export default function Home() {
   const [name, setName] = useState("");
@@ -44,6 +51,7 @@ export default function Home() {
   const titleInput = useRef(null);
   const [profileReady, setProfileReady] = useState(false);
   const [canEnterTitle, setCanEnterTitle] = useState(false);
+  const [savingFirstName, setSavingFirstName] = useState(false);
   const savedName = useRef(null);
   const [nameRequired, setNameRequired] = useState(false);
   const [nameStatus, setNameStatus] = useState("");
@@ -88,10 +96,10 @@ export default function Home() {
   useEffect(() => {
     if (!profileReady) return;
     if (!canEnterTitle) {
-      if (!document.activeElement || document.activeElement === document.body) nameInput.current?.focus();
+      if (!document.activeElement || document.activeElement === document.body) placeCaret(nameInput.current);
     } else if (!title && (!document.activeElement || document.activeElement === document.body
       || nameInput.current?.form?.contains(document.activeElement))) {
-      titleInput.current?.focus();
+      placeCaret(titleInput.current);
     }
   }, [profileReady, canEnterTitle]);
 
@@ -244,12 +252,15 @@ export default function Home() {
 
   async function handleSubmit(event) {
     event.preventDefault();
+    if (savingFirstName) return;
     const enteredName = name.trim();
     if (!enteredName) return promptForName();
     if (!canEnterTitle) {
-      setLoading(true);
-      await saveName();
-      setLoading(false);
+      // Safari needs the editable field focused during the submit gesture.
+      flushSync(() => setSavingFirstName(true));
+      if (!title) placeCaret(titleInput.current);
+      if (!await saveName()) placeCaret(nameInput.current);
+      setSavingFirstName(false);
       return;
     }
     if (!title.trim()) return setSearchWarning("Please enter a movie or TV series title.");
@@ -285,7 +296,7 @@ export default function Home() {
       <section style={{ background: "#f5f5f5", padding: 12, borderRadius: 10, marginBottom: 16 }}>
         <form onSubmit={handleSubmit} style={{ display: "grid", gap: 5 }}>
           <label htmlFor="media-title"><strong>Movie or TV series</strong></label>
-          <input id="media-title" ref={titleInput} disabled={!canEnterTitle} type="text" value={title} onChange={(event) => { setTitle(event.target.value); setMatches([]); }} placeholder="Enter title" maxLength={250} style={inputStyle} />
+          <input id="media-title" ref={titleInput} disabled={!canEnterTitle && !savingFirstName} type="text" value={title} onChange={(event) => { setTitle(event.target.value); setMatches([]); }} placeholder="Enter title" maxLength={250} style={inputStyle} />
           <label htmlFor="entry-comment"><strong>Comment (optional)</strong></label>
           <textarea id="entry-comment" disabled={!canEnterTitle} value={comment} onChange={(event) => setComment(event.target.value)} maxLength={500} rows={2} style={inputStyle} />
           {!canEnterTitle && <div>Enter your name and save it to start adding titles.</div>}
@@ -296,7 +307,7 @@ export default function Home() {
             Enter your name to continue.
           </div>}
           <div style={{ display: "flex", flexWrap: "wrap" }}>
-            <button type="submit" disabled={loading} style={buttonStyle}>{loading ? "Working..." : canEnterTitle ? "Search" : "Save name"}</button>
+            <button type="submit" disabled={loading || savingFirstName} style={buttonStyle}>{loading || savingFirstName ? "Working..." : canEnterTitle ? "Search" : "Save name"}</button>
             {canEnterTitle && <button type="button" disabled={loading} onClick={saveName} style={buttonStyle}>Save name</button>}
           </div>
           {nameStatus && <div role="status">{nameStatus}</div>}

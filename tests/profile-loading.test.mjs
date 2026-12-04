@@ -321,7 +321,7 @@ test('first-time users save a name before adding titles and returning users star
  const mount = () => act(async () => {
   tree = TestRenderer.create(React.createElement(Home), {
    createNodeMock: element => ['user-name', 'media-title'].includes(element.props.id)
-    ? { focus() { focus.push(element.props.id); } }
+    ? { value: element.props.value, focus() {}, setSelectionRange() { focus.push(element.props.id); } }
     : null,
   });
  });
