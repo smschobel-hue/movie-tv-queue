@@ -15,11 +15,10 @@ const directory = "/build-icons/" + now.getTime();
 await mkdir("public" + directory, { recursive: true });
 const artwork = await sharp("app/Icon.png").resize(512, 512).png().toBuffer();
 const overlay = Buffer.from(`<svg width="512" height="512" xmlns="http://www.w3.org/2000/svg">
-<rect y="231" width="512" height="281" fill="#152c52"/>
+<rect x="28" y="360" width="456" height="126" rx="22" fill="#152c52" fill-opacity="0.94"/>
 <g text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-weight="bold" fill="white">
-<text x="256" y="310" font-size="65">${caption}</text>
-<text x="256" y="392" font-size="73">${date}</text>
-<text x="256" y="467" font-size="66">${time} ET</text>
+<text x="256" y="415" font-size="49">${caption}</text>
+<text x="256" y="465" font-size="39">${date} ${time} ET</text>
 </g></svg>`);
 const icon = await sharp(artwork).composite([{ input: overlay }]).png().toBuffer();
 for (const size of [152, 167, 180, 192, 512]) {
