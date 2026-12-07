@@ -1,5 +1,7 @@
 # RC5 user administration
 
+Steve Schobel approved requirements RC5-001 through RC5-006 on December 7, 2026. This approval establishes the requirements baseline. Production rollout remains subject to RC5 acceptance testing.
+
 RC5 starts from RC4 production commit `1175cb9c6786222a0ea428ab8cb324a38d01452b`.
 The existing queue is the Shared Queue. Migration 005 creates its group record, accounts and group memberships. Existing titles, comments and attribution are preserved.
 
