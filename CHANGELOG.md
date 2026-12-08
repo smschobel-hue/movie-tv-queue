@@ -1,5 +1,6 @@
 ## v1.0.0-rc.4 — 2026-12-01
 
+- Show the U.S. movie or TV content rating in expanded queue details when TMDB supplies one.
 - Order the compact entry form by title, optional comment, then saved name.
 - Show numbered titles in a compact queue with single-entry expansion.
 - Preserve prior queue entries with an additive, nullable comment column.
