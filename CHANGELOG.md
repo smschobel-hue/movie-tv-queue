@@ -1,3 +1,7 @@
+## v1.0.0-rc.5
+
+- Carry forward the U.S. movie and TV content rating in expanded queue details when TMDB supplies one.
+
 ## v1.0.0-rc.4 — 2026-12-01
 
 - Order the compact entry form by title, optional comment, then saved name.

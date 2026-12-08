@@ -3,12 +3,13 @@
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
-let sqlCalls = [], queryResult = [], fetched = [], failDb = false;
+let sqlCalls = [], queryResult = [], fetched = [], failDb = false, overviewDetails;
 const context = vm.createContext({ Response, URL, Number, String, Set, Array, Object, AbortSignal,
   process: { env: { TMDB_READ_ACCESS_TOKEN: 'test', OMDB_API_KEY: 'test' } },
   console: { error() {}, warn() {} },
   fetch: async (url) => {
     fetched.push(String(url));
+    if (url.searchParams.has('append_to_response') && overviewDetails) return Response.json(overviewDetails);
     if (String(url).includes('/search/multi')) return Response.json({results:[{id:42,media_type:'movie',title:'Test',release_date:'2024-01-01'}]});
     if (String(url).includes('omdbapi')) return Response.json({Response:'True',imdbRating:'8.1',Ratings:[{Source:'Rotten Tomatoes',Value:'93%'}]});
     return Response.json({id:42,title:'Test',release_date:'2024-01-01',imdb_id:'tt42',vote_average:7.8,vote_count:1234,credits:{cast:[{name:'Actor'}]},'watch/providers':{results:{US:{flatrate:[{provider_name:'Service'}]}}}});
@@ -27,6 +28,31 @@ const req = (body, origin='https://queue.example') => new Request('https://queue
 let count=0;
 async function test(name, fn) { await fn(); count++; console.log('PASS', name); }
 await test('GET returns shared rows in deterministic newest-first order',async()=>{queryResult=[{id:2},{id:1}]; assert.equal((await GET()).status,200); assert.match(sqlCalls.at(-1).text,/created_at DESC NULLS LAST, id DESC/);});
+await test('expanded titles show U.S. movie and TV content ratings when available', async () => {
+ const request = new Request('https://queue.example/api/queue?overview=3');
+ queryResult = [{tmdb_id:42, media_type:'movie'}];
+ overviewDetails = {overview:' Test summary ', release_dates:{results:[
+   {iso_3166_1:'GB', release_dates:[{type:3, certification:'15'}]},
+   {iso_3166_1:'US', release_dates:[
+     {type:4, certification:'R'}, {type:3, certification:' '}, {type:3, certification:' PG-13 '},
+   ]},
+ ]}};
+ assert.deepEqual(await (await GET(request)).json(), {overview:'Test summary', contentRating:'PG-13'});
+ assert.equal(new URL(fetched.at(-1)).searchParams.get('append_to_response'), 'release_dates');
+
+ queryResult = [{tmdb_id:42, media_type:'tv'}];
+ overviewDetails = {overview:'TV summary', content_ratings:{results:[
+   {iso_3166_1:'GB', rating:'15'}, {iso_3166_1:'US', rating:'TV-MA'},
+ ]}};
+ assert.deepEqual(await (await GET(request)).json(), {overview:'TV summary', contentRating:'TV-MA'});
+ assert.equal(new URL(fetched.at(-1)).searchParams.get('append_to_response'), 'content_ratings');
+
+ overviewDetails.content_ratings.results.pop();
+ assert.deepEqual(await (await GET(request)).json(), {overview:'TV summary', contentRating:null});
+ queryResult = [{tmdb_id:null, media_type:null}];
+ assert.deepEqual(await (await GET(request)).json(), {overview:null, contentRating:null});
+ overviewDetails = undefined;
+});
 await test('blank name rejected', async()=>assert.equal((await POST(req({title:'Test'}))).status,400));
 await test('malformed JSON rejected',async()=>assert.equal((await POST(new Request('https://queue.example',{method:'POST',body:'{'}))).status,400));
 await test('cross-origin mutation rejected',async()=>assert.equal((await POST(req({title:'Test',addedBy:'Steve'},'https://other.example'))).status,403));

@@ -31,7 +31,7 @@ export default function Home() {
   const [title, setTitle] = useState("");
   const [comment, setComment] = useState("");
   const [expandedId, setExpandedId] = useState(null);
-  const [summary, setSummary] = useState(null);
+  const [titleDetails, setTitleDetails] = useState(null);
   const [commentDraft, setCommentDraft] = useState(null);
   const focusCommentEditor = useCallback((editor) => {
     if (!editor) return;
@@ -86,10 +86,10 @@ export default function Home() {
     fetch(`/api/queue?overview=${encodeURIComponent(expandedId)}`, { signal: AbortSignal.timeout(15000) })
       .then(async (response) => {
         if (!response.ok) throw new Error("Unable to load the summary");
-        const { overview } = await response.json();
-        if (active) setSummary(overview || "No summary available.");
+        const details = await response.json();
+        if (active) setTitleDetails(details);
       })
-      .catch(() => { if (active) setSummary("Unable to load the summary."); });
+      .catch(() => { if (active) setTitleDetails({ overview: "Unable to load the summary." }); });
     return () => { active = false; };
   }, [expandedId]);
 
@@ -144,7 +144,7 @@ export default function Home() {
 
   function openEntry(id) {
     setExpandedId(id);
-    setSummary(null);
+    setTitleDetails(null);
     setCommentDraft(null);
     setCommentStatus("");
   }
@@ -376,9 +376,11 @@ export default function Home() {
             </h3>
             <div id={detailsId} hidden={!isExpanded}>
               {isExpanded && <div style={{ paddingInline: 6, lineHeight: 1.35 }}>
-                <p style={{ margin: 0 }} aria-live="polite"><strong>Summary:</strong> {summary ?? "Loading…"}</p>
+                <p style={{ margin: 0 }} aria-live="polite"><strong>Summary:</strong> {titleDetails === null ? "Loading…" : titleDetails.overview || "No summary available."}</p>
                 {ratings && <div><strong>Ratings:</strong> {ratings}</div>}
-                <div><strong>Type:</strong> {showValue(item.type)}</div>
+                <div><strong>Type:</strong> {showValue(item.type)}
+                  {titleDetails?.contentRating && <> · <strong>Content rating:</strong> {titleDetails.contentRating}</>}
+                </div>
                 <div><strong>Streaming (US subscription):</strong> {showValue(field(item, "streaming_service", "streamingService"))}</div>
                 <div><strong>Cast:</strong> {showValue(Array.isArray(cast) ? cast.join(", ") : cast)}</div>
                 <div>

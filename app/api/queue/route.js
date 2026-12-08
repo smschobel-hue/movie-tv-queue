@@ -58,16 +58,39 @@ async function searchMatches(title) {
     .slice(0, 12);
 }
 
+function usContentRating(details, mediaType) {
+  if (mediaType === "tv") {
+    return details.content_ratings?.results?.find(
+      (entry) => entry.iso_3166_1 === "US" && entry.rating?.trim()
+    )?.rating.trim() || null;
+  }
+
+  const releases = details.release_dates?.results?.find(
+    (entry) => entry.iso_3166_1 === "US"
+  )?.release_dates ?? [];
+  const certified = releases.filter((release) => release.certification?.trim());
+  // Prefer the standard theatrical cut, then a limited theatrical release.
+  const release = certified.find((entry) => entry.type === 3)
+    ?? certified.find((entry) => entry.type === 2)
+    ?? certified[0];
+  return release?.certification.trim() || null;
+}
+
 async function loadOverview(id) {
   if (!/^[1-9]\d{0,18}$/.test(id)) return errorResponse("Invalid title ID", 400);
   try {
     const [entry] = await sql`SELECT tmdb_id, media_type FROM queue WHERE id = ${id}`;
     if (!entry) return errorResponse("Title not found", 404);
     if (!entry.tmdb_id || !["movie", "tv"].includes(entry.media_type)) {
-      return Response.json({ overview: null });
+      return Response.json({ overview: null, contentRating: null });
     }
-    const details = await tmdb(`/${entry.media_type}/${entry.tmdb_id}`);
-    return Response.json({ overview: details.overview?.trim() || null });
+    const details = await tmdb(`/${entry.media_type}/${entry.tmdb_id}`, {
+      append_to_response: entry.media_type === "movie" ? "release_dates" : "content_ratings",
+    });
+    return Response.json({
+      overview: details.overview?.trim() || null,
+      contentRating: usContentRating(details, entry.media_type),
+    });
   } catch (error) {
     console.error("Queue summary lookup failed:", error);
     return errorResponse("Unable to load the summary", 502);
