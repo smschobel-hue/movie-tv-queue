@@ -431,7 +431,7 @@ export default function Home() {
           </article>
         );
       })}
-      <footer><p>Movie &amp; TV Queue v1.0.0-rc.4{buildDate && <> · Built <time dateTime={buildTimestamp}>{buildDate} ET</time></>}</p>
+      <footer><p>Movie &amp; TV Queue v1.0.0-rc.5{buildDate && <> · Built <time dateTime={buildTimestamp}>{buildDate} ET</time></>}</p>
         <p>Movie data: TMDB. Streaming availability: JustWatch via TMDB. IMDb &amp; Rotten Tomatoes ratings: OMDb. TMDB rating: TMDB.</p>
       </footer>
     </main>
