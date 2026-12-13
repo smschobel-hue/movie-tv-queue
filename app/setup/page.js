@@ -77,15 +77,15 @@ export default function Setup() {
     {stage === "welcome" && <button onClick={() => setStage("email")}>Set up as Admin</button>}
     {stage === "closed" && <p>The Shared Queue already has an Admin. <a href="/">Open the queue</a></p>}
     {stage === "done" && <p>Your Admin account is ready. <a href="/">Open the queue</a></p>}
-    {["email", "verify", "name"].includes(stage) && <form onSubmit={event => submit(event)} style={{ display: "grid", gap: 14 }}>
-      {stage === "email" && <><label>Setup code <input required type="password" value={code} onChange={e => setCode(e.target.value)} /></label>
+    {["email", "verify", "name"].includes(stage) && <form key={stage} autoComplete="off" onSubmit={event => submit(event)} style={{ display: "grid", gap: 14 }}>
+      {stage === "email" && <><label>Setup code <input required type="text" autoComplete="off" autoCapitalize="none" spellCheck={false} value={code} onChange={e => setCode(e.target.value)} /></label>
       <label>Email address <input required type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} /></label></>}
       {stage === "verify" && <>
         <p>Check your email at <strong>{email}</strong>. Return to this browser and enter the six-digit code from the latest email.</p>
-        <label>Email verification code <input required inputMode="numeric" autoComplete="one-time-code" value={otp} onChange={e => setOtp(e.target.value)} /></label>
+        <label>Email verification code <input required type="text" inputMode="numeric" autoComplete="one-time-code" value={otp} onChange={e => setOtp(e.target.value)} /></label>
       </>}
       {stage === "name" && <>
-        <label>Setup code <input required type="password" value={code} onChange={e => setCode(e.target.value)} /></label>
+        <label>Setup code <input required type="text" autoComplete="off" autoCapitalize="none" spellCheck={false} value={code} onChange={e => setCode(e.target.value)} /></label>
         <label>Display name <input required maxLength={100} value={name} onChange={e => setName(e.target.value)} /></label>
       </>}
       <button disabled={busy}>{stage === "email" ? "Send email code" : stage === "verify" ? "Verify email" : "Finish Admin setup"}</button>

@@ -40,6 +40,8 @@ export async function POST(request) {
         INSERT INTO queue_accounts (identity_issuer, identity_subject, display_name)
         SELECT ${process.env.NEON_AUTH_BASE_URL}, ${session.user.id}, ${name}
         WHERE NOT EXISTS (SELECT 1 FROM queue_memberships WHERE group_id = 'shared' AND role = 'admin')
+        ON CONFLICT (identity_issuer, identity_subject) DO UPDATE
+        SET display_name = EXCLUDED.display_name
         RETURNING id
       )
       INSERT INTO queue_memberships (group_id, account_id, role)
