@@ -52,6 +52,7 @@ export default function Home() {
   const nameInput = useRef(null);
   const titleInput = useRef(null);
   const [profileReady, setProfileReady] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [canEnterTitle, setCanEnterTitle] = useState(false);
   const [savingFirstName, setSavingFirstName] = useState(false);
   const savedName = useRef(null);
@@ -67,6 +68,7 @@ export default function Home() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Unable to load your name");
       if (!active) return;
+      setIsAdmin(data.isAdmin === true);
       savedName.current ??= data.name || "";
       if (savedName.current) setCanEnterTitle(true);
       if (!nameEdited.current) {
@@ -361,6 +363,7 @@ export default function Home() {
   return (
     <main style={{ maxWidth: 900, margin: "0 auto", padding: "30px 20px", fontFamily: "Arial, sans-serif" }}>
       <h1>Movie &amp; TV Queue</h1>
+      {isAdmin && <p role="status">Signed in as Admin</p>}
       <p>Add a movie or TV series to our shared watch list.</p>
       <section style={{ background: "#f5f5f5", padding: 12, borderRadius: 10, marginBottom: 16 }}>
         {entryForm}
