@@ -1,12 +1,14 @@
 /*
  * Movie & TV Queue — v1.0.0-rc.2 — 2026-10-30
  * Release history (newest first):
+ * v1.0.0-rc.5 — Use the signed-in account display name in the queue.
  * v1.0.0-rc.2 — 2026-10-30: approved permanent history, saved-title search, no watched status.
  * v1.0.0-rc.1: Complete replacement; SRS traceability in REQUIREMENTS.md.
  * 2026-10-29: Original two-file replacement ZIP; unversioned, no embedded history.
  */
 import { cookies } from "next/headers";
 import { randomUUID } from "node:crypto";
+import { getAuth } from "../../../lib/auth/server";
 import { sql } from "../../../lib/db";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,8 +22,21 @@ async function browserId(create) {
   jar.set(cookieName, id, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 31536000 });
   return id;
 }
+async function accountSubject() {
+  const { data: session } = await getAuth().getSession();
+  return session?.user?.emailVerified === true ? session.user.id : null;
+}
+
 export async function GET() {
   try {
+    const subject = await accountSubject();
+    if (subject) {
+      const [account] = await sql`
+        SELECT display_name FROM queue_accounts
+        WHERE identity_issuer = ${process.env.NEON_AUTH_BASE_URL} AND identity_subject = ${subject}
+      `;
+      if (account) return Response.json({ name: account.display_name });
+    }
     const id = await browserId(true);
     const rows = await sql`SELECT name FROM queue_profiles WHERE browser_id = ${id}`;
     return Response.json({ name: rows[0]?.name || "" });
@@ -35,6 +50,15 @@ export async function PUT(request) {
   const name = typeof body?.name === "string" ? body.name.trim() : "";
   if (!name || name.length > 100) return Response.json({ error: "Name must contain 1–100 characters" }, { status: 400 });
   try {
+    const subject = await accountSubject();
+    if (subject) {
+      const [account] = await sql`
+        UPDATE queue_accounts SET display_name = ${name}
+        WHERE identity_issuer = ${process.env.NEON_AUTH_BASE_URL} AND identity_subject = ${subject}
+        RETURNING display_name
+      `;
+      if (account) return Response.json({ name: account.display_name });
+    }
     const id = await browserId(true);
     await sql`INSERT INTO queue_profiles (browser_id, name) VALUES (${id}, ${name}) ON CONFLICT (browser_id) DO UPDATE SET name = EXCLUDED.name`;
     return Response.json({ name });
