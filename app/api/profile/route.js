@@ -32,10 +32,14 @@ export async function GET() {
     const subject = await accountSubject();
     if (subject) {
       const [account] = await sql`
-        SELECT display_name FROM queue_accounts
+        SELECT account.display_name, EXISTS (
+          SELECT 1 FROM queue_memberships
+          WHERE account_id = account.id AND group_id = 'shared' AND role = 'admin'
+        ) AS is_admin
+        FROM queue_accounts AS account
         WHERE identity_issuer = ${process.env.NEON_AUTH_BASE_URL} AND identity_subject = ${subject}
       `;
-      if (account) return Response.json({ name: account.display_name });
+      if (account) return Response.json({ name: account.display_name, isAdmin: account.is_admin });
     }
     const id = await browserId(true);
     const rows = await sql`SELECT name FROM queue_profiles WHERE browser_id = ${id}`;
