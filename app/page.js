@@ -60,6 +60,15 @@ export default function Home() {
   const [nameStatus, setNameStatus] = useState("");
   const [setupStatus, setSetupStatus] = useState("checking");
   const [resumeSetup, setResumeSetup] = useState(false);
+  const [showInstallPrompt, setShowInstallPrompt] = useState(false);
+
+  useEffect(() => {
+    const isAppleMobile = /iPad|iPhone|iPod/.test(navigator.userAgent)
+      || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const isInstalled = navigator.standalone === true
+      || window.matchMedia("(display-mode: standalone)").matches;
+    setShowInstallPrompt(isAppleMobile && !isInstalled);
+  }, []);
 
   useEffect(() => {
     if (setupStatus !== "complete") return;
@@ -343,12 +352,19 @@ export default function Home() {
     </form>
   );
 
+  const installPrompt = showInstallPrompt && (
+    <p>Tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>. Turn on{" "}
+      <strong>Open as Web App</strong>, tap <strong>Add</strong>, and open the new icon.</p>
+  );
+
   if (locked) {
     return (
       <main style={{ maxWidth: 900, margin: "0 auto", padding: "30px 20px", fontFamily: "Arial, sans-serif" }}>
         <h1>Movie &amp; TV Queue</h1>
         {setupStatus === "required" && <>
-          <p><a href="/setup?admin=1">{resumeSetup ? "Continue Admin setup" : "Set up as Admin"}</a></p>
+          {installPrompt || (
+            <p><a href="/setup?admin=1">{resumeSetup ? "Continue Admin setup" : "Set up as Admin"}</a></p>
+          )}
           <p>The queue is locked until Admin setup is complete.</p>
         </>}
         {setupStatus === "checking" && <p role="status">Checking Admin setup…</p>}
@@ -364,6 +380,7 @@ export default function Home() {
     <main style={{ maxWidth: 900, margin: "0 auto", padding: "30px 20px", fontFamily: "Arial, sans-serif" }}>
       <h1>Movie &amp; TV Queue</h1>
       {isAdmin && <p role="status">Signed in as Admin</p>}
+      {!isAdmin && installPrompt}
       <p>Add a movie or TV series to our shared watch list.</p>
       <section style={{ background: "#f5f5f5", padding: 12, borderRadius: 10, marginBottom: 16 }}>
         {entryForm}
