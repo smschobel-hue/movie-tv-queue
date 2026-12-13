@@ -11,6 +11,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AdminPanel, SignIn } from "./members";
 import { flushSync } from "react-dom";
 import { loadProgress } from "../lib/setup-progress.mjs";
 
@@ -52,7 +53,8 @@ export default function Home() {
   const nameInput = useRef(null);
   const titleInput = useRef(null);
   const [profileReady, setProfileReady] = useState(false);
-  const [isAdmin, setIsAdmin] = useState(false);
+  const [role, setRole] = useState("checking");
+  const canEdit = role === "admin" || role === "editor";
   const [canEnterTitle, setCanEnterTitle] = useState(false);
   const [savingFirstName, setSavingFirstName] = useState(false);
   const savedName = useRef(null);
@@ -77,7 +79,6 @@ export default function Home() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Unable to load your name");
       if (!active) return;
-      setIsAdmin(data.isAdmin === true);
       savedName.current ??= data.name || "";
       if (savedName.current) setCanEnterTitle(true);
       if (!nameEdited.current) {
@@ -135,14 +136,14 @@ export default function Home() {
   }, [expandedId]);
 
   useEffect(() => {
-    if (!profileReady) return;
+    if (!profileReady || !canEdit) return;
     if (!canEnterTitle) {
       if (!document.activeElement || document.activeElement === document.body) placeCaret(nameInput.current);
     } else if (!title && (!document.activeElement || document.activeElement === document.body
       || nameInput.current?.form?.contains(document.activeElement))) {
       placeCaret(titleInput.current);
     }
-  }, [profileReady, canEnterTitle]);
+  }, [profileReady, canEnterTitle, canEdit]);
 
   async function saveName() {
     const enteredName = name.trim();
@@ -168,10 +169,17 @@ export default function Home() {
     try {
       const response = await fetch("/api/queue", { cache: "no-store" });
       const data = await response.json();
+      if (response.status === 401 || response.status === 403) {
+        setQueue([]);
+        setRole(response.status === 401 ? "guest" : "unassigned");
+        return;
+      }
       if (!response.ok) throw new Error(data.error || "Unable to load queue");
+      setRole(response.headers.get("X-Queue-Role"));
       setQueue(Array.isArray(data) ? data : data.items || []);
     } catch (error) {
       console.error(error);
+      setRole("error");
       setMessage(error.message || "Unable to load the shared queue.");
     }
   }
@@ -357,6 +365,15 @@ export default function Home() {
       <strong>Open as Web App</strong>, tap <strong>Add</strong>, and open the new icon.</p>
   );
 
+  if (!locked && !canEdit && role !== "viewer") {
+    return <main style={{ maxWidth: 640, margin: "0 auto", padding: 20, fontFamily: "Arial, sans-serif" }}>
+      <h1>Movie &amp; TV Queue</h1>
+      {role === "error" ? <p>Queue unavailable. <a href="/">Try again</a></p>
+        : role === "checking" || !profileReady ? <p>Checking membership…</p>
+        : installPrompt || <SignIn suggestedName={name} verified={role === "unassigned"} />}
+    </main>;
+  }
+
   if (locked) {
     return (
       <main style={{ maxWidth: 900, margin: "0 auto", padding: "30px 20px", fontFamily: "Arial, sans-serif" }}>
@@ -379,8 +396,11 @@ export default function Home() {
   return (
     <main style={{ maxWidth: 900, margin: "0 auto", padding: "30px 20px", fontFamily: "Arial, sans-serif" }}>
       <h1>Movie &amp; TV Queue</h1>
-      {isAdmin && <p role="status">Signed in as Admin</p>}
+      {role === "admin" && <AdminPanel />}
+      {role === "editor" && <p>Signed in as Editor</p>}
+      {role === "viewer" && <p>Read-Only access</p>}
       {installPrompt}
+      {canEdit && <>
       <p>Add a movie or TV series to our shared watch list.</p>
       <section style={{ background: "#f5f5f5", padding: 12, borderRadius: 10, marginBottom: 16 }}>
         {entryForm}
@@ -402,6 +422,7 @@ export default function Home() {
           </div>
         )}
       </section>
+      </>}
       <h2>Queue</h2>
       <p>Titles remain until a user removes them. Removals apply to everyone. The list refreshes every 30 seconds.</p>
       <label htmlFor="saved-search" style={{ display: "block", fontWeight: "bold", marginBottom: 6 }}>Search saved titles</label>
@@ -465,7 +486,7 @@ export default function Home() {
                     <strong style={{ fontFamily: "system-ui, sans-serif", fontWeight: 500, color: "#36536B" }}>{entry.author || "Comment"}</strong>
                     {entry.created_at && <> · <time dateTime={entry.created_at}>{new Date(entry.created_at).toLocaleString()}</time></>}
                     {": "}<span style={{ whiteSpace: "pre-wrap" }}>{entry.comment}</span>
-                    {commentDraft === null && (
+                    {canEdit && commentDraft === null && (
                       <div style={{ display: "flex", columnGap: 4 }}>
                         <button type="button" aria-label="Edit comment" disabled={loading} style={entryActionStyle}
                           onClick={() => { setCommentDraft({ id: entry.id, value: entry.comment }); setCommentStatus(""); }}>Edit</button>
@@ -475,7 +496,7 @@ export default function Home() {
                     )}
                   </div>
                 ))}
-                {commentDraft !== null && (
+                {canEdit && commentDraft !== null && (
                   <form onSubmit={(event) => { event.preventDefault(); saveComment(item, commentDraft.value, commentDraft.id); }} style={{ display: "grid" }}>
                     <label htmlFor="saved-comment"><strong>Comment (optional)</strong></label>
                     <textarea id="saved-comment" ref={focusCommentEditor} value={commentDraft.value} onChange={(event) => setCommentDraft({ ...commentDraft, value: event.target.value })}
@@ -488,13 +509,13 @@ export default function Home() {
                 )}
                 {commentStatus && <div role="status">{commentStatus}</div>}
                 <div style={{ display: "flex", flexWrap: "wrap" }}>
-                  {commentDraft === null && (
+                  {canEdit && commentDraft === null && (
                     <button type="button" disabled={loading} style={entryActionStyle}
                       onClick={() => { setCommentDraft({ value: "" }); setCommentStatus(""); }}>
                       Add comment
                     </button>
                   )}
-                  {commentDraft === null && (
+                  {canEdit && commentDraft === null && (
                     <button type="button" disabled={loading} onClick={() => removeTitle(item)} style={{ ...entryActionStyle, marginInlineStart: "auto" }}>Remove title</button>
                   )}
                 </div>

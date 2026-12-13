@@ -1,3 +1,4 @@
+import { currentMember, denyAccess } from "../../../lib/member";
 /* v1.0.0-rc.4 — Optional queue comments (ENH-002). */
 /* v1.0.0-rc.3 — 2026-11-02: approved ratings, diagnostics, enrichment and custom icons. */
 /*
@@ -98,6 +99,10 @@ async function loadOverview(id) {
 }
 
 export async function GET(request) {
+  const member = await currentMember();
+  const denied = denyAccess(member, false);
+  if (denied) return denied;
+
   const overviewId = request ? new URL(request.url).searchParams.get("overview") : null;
   if (overviewId !== null) return loadOverview(overviewId);
   try {
@@ -113,7 +118,7 @@ export async function GET(request) {
       ) AS history ON TRUE
       ORDER BY created_at DESC NULLS LAST, id DESC
     `;
-    return Response.json(rows);
+    return Response.json(rows, { headers: { "X-Queue-Role": member.role, "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("GET /api/queue failed:", error);
     return errorResponse("Failed to load queue", 500);
@@ -124,23 +129,13 @@ function isValidId(id) {
   return /^[1-9]\d{0,18}$/.test(id);
 }
 
-async function commentAuthor(request, fallback) {
-  const browserId = request.headers.get("cookie")?.match(
-    /(?:^|;\s*)movie_queue_browser=([\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})(?=;|$)/i
-  )?.[1];
-  if (!browserId) return fallback;
-  const [profile] = await sql`SELECT name FROM queue_profiles WHERE browser_id = ${browserId}`;
-  return profile?.name ?? fallback;
-}
-
-async function addComment(request, body) {
+async function addComment(body, name) {
   const queueId = String(body.queueId);
-  const name = typeof body.author === "string" ? body.author.trim() : "";
   const comment = isValidComment(body.comment) ? body.comment.trim() : "";
   if (!isValidId(queueId) || !name || name.length > 100 || !comment) {
     return errorResponse("A title, name, and comment of up to 500 characters are required", 400);
   }
-  const author = await commentAuthor(request, name);
+  const author = name;
   const [added] = await sql`
     INSERT INTO queue_comments (queue_id, author, comment)
     SELECT id, ${author}, ${comment} FROM queue WHERE id = ${queueId}
@@ -150,14 +145,18 @@ async function addComment(request, body) {
 }
 
 export async function POST(request) {
+  const member = await currentMember();
+  const denied = denyAccess(member, true);
+  if (denied) return denied;
+
   try {
     if (!sameOrigin(request)) return errorResponse("Request origin rejected", 403);
     let body;
     try { body = await request.json(); } catch { return errorResponse("Invalid JSON", 400); }
     if (!body || typeof body !== "object" || Array.isArray(body)) return errorResponse("Invalid request", 400);
-    if (Object.hasOwn(body, "queueId")) return await addComment(request, body);
+    if (Object.hasOwn(body, "queueId")) return await addComment(body, member.name);
     const title = typeof body.title === "string" ? body.title.trim() : "";
-    const addedBy = typeof body.addedBy === "string" ? body.addedBy.trim() : "";
+    const addedBy = member.name;
     if (!title || !addedBy) return errorResponse("Name and title are required", 400);
     if (title.length > 250 || addedBy.length > 100) return errorResponse("Name or title is too long", 400);
 
@@ -198,7 +197,7 @@ export async function POST(request) {
     const { imdbRating, rottenTomatoesRating } = await omdbRatings({ title: canonicalTitle, year: releaseYear, mediaType, imdbId });
     const { tmdbRating, tmdbVoteCount } = tmdbRatings(details);
     const ratingsFetchedAt = new Date().toISOString();
-    const author = comment ? await commentAuthor(request, addedBy) : addedBy;
+    const author = addedBy;
 
     // Unique metadata identity enforces duplicate prevention under concurrent requests.
     // Expression index also protects legacy rows with no TMDb identifier.
@@ -265,10 +264,18 @@ async function removeEntry(request) {
     return errorResponse("Unable to update the shared queue", 500);
   }
 }
-export async function DELETE(request) { return removeEntry(request); }
+export async function DELETE(request) {
+  const member = await currentMember();
+  const denied = denyAccess(member, true);
+  if (denied) return denied;
+ return removeEntry(request); }
 
 
 export async function PATCH(request) {
+  const member = await currentMember();
+  const denied = denyAccess(member, true);
+  if (denied) return denied;
+
   if (!sameOrigin(request)) return errorResponse("Request origin rejected", 403);
   let body;
   try { body = await request.json(); } catch { return errorResponse("Invalid JSON", 400); }
