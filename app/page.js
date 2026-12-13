@@ -1,3 +1,4 @@
+/* v1.0.0-rc.5 — Link to first Admin setup while the Shared Queue is unclaimed. */
 /* v1.0.0-rc.4 — Compact queue and optional comments (ENH-001–010). */
 /* v1.0.0-rc.3 — 2026-11-02: approved ratings, diagnostics, enrichment and custom icons. */
 /*
@@ -55,6 +56,7 @@ export default function Home() {
   const savedName = useRef(null);
   const [nameRequired, setNameRequired] = useState(false);
   const [nameStatus, setNameStatus] = useState("");
+  const [setupAvailable, setSetupAvailable] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -78,6 +80,27 @@ export default function Home() {
     const timer = setInterval(refresh, 30000);
     window.addEventListener("focus", refresh);
     return () => { active = false; clearInterval(timer); window.removeEventListener("focus", refresh); };
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function checkSetup() {
+      try {
+        const response = await fetch("/api/setup", {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (!response.ok) return;
+        const { setupAvailable } = await response.json();
+        if (!controller.signal.aborted) setSetupAvailable(setupAvailable === true);
+      } catch {
+        // Queue use can continue if setup availability cannot be checked.
+      }
+    }
+
+    checkSetup();
+    return () => controller.abort();
   }, []);
 
   useEffect(() => {
@@ -292,6 +315,7 @@ export default function Home() {
   return (
     <main style={{ maxWidth: 900, margin: "0 auto", padding: "30px 20px", fontFamily: "Arial, sans-serif" }}>
       <h1>Movie &amp; TV Queue</h1>
+      {setupAvailable && <p><a href="/setup">Set up as Admin</a></p>}
       <p>Add a movie or TV series to our shared watch list.</p>
       <section style={{ background: "#f5f5f5", padding: 12, borderRadius: 10, marginBottom: 16 }}>
         <form onSubmit={handleSubmit} style={{ display: "grid", gap: 5 }}>
