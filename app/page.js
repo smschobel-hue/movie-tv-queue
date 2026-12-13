@@ -12,6 +12,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { loadProgress } from "../lib/setup-progress.mjs";
 
 const searchWarningColor = "#b91c1c";
 const buildTimestamp = process.env.NEXT_PUBLIC_BUILD_TIMESTAMP;
@@ -57,6 +58,7 @@ export default function Home() {
   const [nameRequired, setNameRequired] = useState(false);
   const [nameStatus, setNameStatus] = useState("");
   const [setupStatus, setSetupStatus] = useState("checking");
+  const [resumeSetup, setResumeSetup] = useState(false);
 
   useEffect(() => {
     if (setupStatus !== "complete") return;
@@ -95,7 +97,10 @@ export default function Home() {
         if (!response.ok) throw new Error("Unable to check Admin setup");
         const { setupAvailable } = await response.json();
         if (typeof setupAvailable !== "boolean") throw new Error("Invalid Admin setup status");
-        if (!controller.signal.aborted) setSetupStatus(setupAvailable ? "required" : "complete");
+        if (!controller.signal.aborted) {
+          setResumeSetup(setupAvailable && Boolean(loadProgress()));
+          setSetupStatus(setupAvailable ? "required" : "complete");
+        }
       } catch {
         if (!controller.signal.aborted) setSetupStatus("error");
       }
@@ -341,7 +346,7 @@ export default function Home() {
       <main style={{ maxWidth: 900, margin: "0 auto", padding: "30px 20px", fontFamily: "Arial, sans-serif" }}>
         <h1>Movie &amp; TV Queue</h1>
         {setupStatus === "required" && <>
-          <p><a href="/setup?admin=1">Set up as Admin</a></p>
+          <p><a href="/setup?admin=1">{resumeSetup ? "Continue Admin setup" : "Set up as Admin"}</a></p>
           <p>The queue is locked until Admin setup is complete.</p>
         </>}
         {setupStatus === "checking" && <p role="status">Checking Admin setup…</p>}

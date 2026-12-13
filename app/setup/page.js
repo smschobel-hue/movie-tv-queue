@@ -2,31 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-const progressKey = "movie-queue:admin-setup";
-const resumeDuration = 15 * 60 * 1000;
-
-function loadProgress() {
-  try {
-    const progress = JSON.parse(localStorage.getItem(progressKey));
-    if (progress?.expires > Date.now() && typeof progress.email === "string"
-      && ["verify", "name"].includes(progress.stage)) return progress;
-  } catch {
-    // Setup can continue when browser storage is unavailable.
-  }
-  return null;
-}
-
-function saveProgress(stage, email) {
-  try {
-    if (stage) {
-      localStorage.setItem(progressKey, JSON.stringify({ stage, email, expires: Date.now() + resumeDuration }));
-    } else {
-      localStorage.removeItem(progressKey);
-    }
-  } catch {
-    // Setup can continue when browser storage is unavailable.
-  }
-}
+import { loadProgress, saveProgress } from "../../lib/setup-progress.mjs";
 
 export default function Setup() {
   const [stage, setStage] = useState("loading");
@@ -49,20 +25,21 @@ export default function Setup() {
     }).catch(() => setMessage("Setup could not load. Refresh to try again."));
   }, []);
 
-  async function submit(event) {
-    event.preventDefault();
+  async function submit(event, resend = false) {
+    event?.preventDefault();
     if (busy) return;
     setBusy(true);
     setMessage("");
     try {
       let path, body, next;
-      if (stage === "email") {
+      if (stage === "email" || resend) {
         path = "/api/auth/email-otp/send-verification-otp";
         body = { email: email.trim(), type: "sign-in" };
         next = "verify";
       } else if (stage === "verify") {
         path = "/api/auth/sign-in/email-otp";
-        body = { email: email.trim(), otp: otp.trim() };
+        body = { email: email.trim(), otp: otp.replace(/[\s-]/g, "") };
+        if (!/^\d{6}$/.test(body.otp)) throw new Error("Enter the six-digit code from your latest email.");
         next = "name";
       } else {
         path = "/api/setup";
@@ -73,28 +50,26 @@ export default function Setup() {
       if (!response.ok) {
         const result = await response.json().catch(() => ({}));
         if (path === "/api/setup" && response.status === 401) {
-          saveProgress(null);
-          setStage("email");
+          saveProgress("verify", email.trim());
+          setStage("verify");
+          throw new Error("Your verified session ended. Tap Send a new code to verify your email again.");
         }
         if (path === "/api/setup" && response.status === 409) {
           saveProgress(null);
           setStage("closed");
         }
+        if (path === "/api/auth/sign-in/email-otp" && (response.status === 400 || response.status === 401 || response.status === 429)) {
+          throw new Error("That email code could not be verified. Use the latest code or tap Send a new code.");
+        }
         throw new Error(typeof result.error === "string" ? result.error : result.message || "Unable to complete this step. Please try again.");
       }
       saveProgress(next === "done" ? null : next, email.trim());
       setStage(next);
-      if (next === "name" || next === "done") setOtp("");
+      setOtp("");
+      if (resend) setMessage("New code sent. Use the code from the latest email.");
       if (next === "done") setCode("");
     } catch (error) { setMessage(error.message); }
     finally { setBusy(false); }
-  }
-
-  function restartEmail() {
-    saveProgress(null);
-    setOtp("");
-    setMessage("");
-    setStage("email");
   }
 
   return <main style={{ maxWidth: 480, margin: "3rem auto", padding: "0 1rem", fontFamily: "system-ui" }}>
@@ -102,16 +77,19 @@ export default function Setup() {
     {stage === "welcome" && <button onClick={() => setStage("email")}>Set up as Admin</button>}
     {stage === "closed" && <p>The Shared Queue already has an Admin. <a href="/">Open the queue</a></p>}
     {stage === "done" && <p>Your Admin account is ready. <a href="/">Open the queue</a></p>}
-    {["email", "verify", "name"].includes(stage) && <form onSubmit={submit} style={{ display: "grid", gap: 14 }}>
+    {["email", "verify", "name"].includes(stage) && <form onSubmit={event => submit(event)} style={{ display: "grid", gap: 14 }}>
       {stage === "email" && <><label>Setup code <input required type="password" value={code} onChange={e => setCode(e.target.value)} /></label>
       <label>Email address <input required type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} /></label></>}
-      {stage === "verify" && <label>Code sent to {email} <input required inputMode="numeric" autoComplete="one-time-code" value={otp} onChange={e => setOtp(e.target.value)} /></label>}
+      {stage === "verify" && <>
+        <p>Check your email at <strong>{email}</strong>. Return to this browser and enter the six-digit code from the latest email.</p>
+        <label>Email verification code <input required inputMode="numeric" autoComplete="one-time-code" value={otp} onChange={e => setOtp(e.target.value)} /></label>
+      </>}
       {stage === "name" && <>
         <label>Setup code <input required type="password" value={code} onChange={e => setCode(e.target.value)} /></label>
         <label>Display name <input required maxLength={100} value={name} onChange={e => setName(e.target.value)} /></label>
       </>}
       <button disabled={busy}>{stage === "email" ? "Send email code" : stage === "verify" ? "Verify email" : "Finish Admin setup"}</button>
-      {stage === "verify" && <button type="button" disabled={busy} onClick={restartEmail}>Request a new email code</button>}
+      {stage === "verify" && <button type="button" disabled={busy} onClick={() => submit(null, true)}>Send a new code</button>}
       <a href="/" onClick={() => saveProgress(null)}>Exit setup</a>
     </form>}
     {message && <p role="alert">{message}</p>}

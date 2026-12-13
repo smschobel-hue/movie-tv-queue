@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
 import TestRenderer, {act} from 'react-test-renderer';
-const require=createRequire(import.meta.url);
+const require=createRequire(new URL('../app/page.js', import.meta.url));
 const {transform}=require('next/dist/build/swc');
 const source=await readFile(new URL('../app/page.js',import.meta.url),'utf8');
 const compiled=await transform(source,{filename:'page.js',jsc:{parser:{syntax:'ecmascript',jsx:true},transform:{react:{runtime:'automatic'}}},module:{type:'commonjs'}});
