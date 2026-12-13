@@ -380,7 +380,7 @@ export default function Home() {
     <main style={{ maxWidth: 900, margin: "0 auto", padding: "30px 20px", fontFamily: "Arial, sans-serif" }}>
       <h1>Movie &amp; TV Queue</h1>
       {isAdmin && <p role="status">Signed in as Admin</p>}
-      {!isAdmin && installPrompt}
+      {installPrompt}
       <p>Add a movie or TV series to our shared watch list.</p>
       <section style={{ background: "#f5f5f5", padding: 12, borderRadius: 10, marginBottom: 16 }}>
         {entryForm}
