@@ -14,7 +14,9 @@ export default function Setup() {
   useEffect(() => {
     fetch("/api/setup", { cache: "no-store" }).then(async response => {
       if (!response.ok) throw new Error();
-      setStage((await response.json()).setupAvailable ? "welcome" : "closed");
+      const { setupAvailable } = await response.json();
+      const direct = new URLSearchParams(window.location.search).get("admin") === "1";
+      setStage(setupAvailable ? (direct ? "email" : "welcome") : "closed");
     }).catch(() => setMessage("Setup could not load. Refresh to try again."));
   }, []);
 
@@ -51,14 +53,10 @@ export default function Setup() {
     finally { setBusy(false); }
   }
 
-  function exit() {
-    setCode(""); setOtp(""); setEmail(""); setName(""); setMessage(""); setStage("welcome");
-  }
-
   return <main style={{ maxWidth: 480, margin: "3rem auto", padding: "0 1rem", fontFamily: "system-ui" }}>
     <h1>Shared Queue setup</h1>
     {stage === "welcome" && <button onClick={() => setStage("email")}>Set up as Admin</button>}
-    {stage === "closed" && <p>The Shared Queue already has an Admin.</p>}
+    {stage === "closed" && <p>The Shared Queue already has an Admin. <a href="/">Open the queue</a></p>}
     {stage === "done" && <p>Your Admin account is ready. <a href="/">Open the queue</a></p>}
     {["email", "verify", "name"].includes(stage) && <form onSubmit={submit} style={{ display: "grid", gap: 14 }}>
       {stage === "email" && <><label>Setup code <input required type="password" value={code} onChange={e => setCode(e.target.value)} /></label>
@@ -66,7 +64,7 @@ export default function Setup() {
       {stage === "verify" && <label>Code sent to {email} <input required inputMode="numeric" autoComplete="one-time-code" value={otp} onChange={e => setOtp(e.target.value)} /></label>}
       {stage === "name" && <label>Display name <input required maxLength={100} value={name} onChange={e => setName(e.target.value)} /></label>}
       <button disabled={busy}>{stage === "email" ? "Send email code" : stage === "verify" ? "Verify email" : "Finish Admin setup"}</button>
-      <button type="button" disabled={busy} onClick={exit}>Exit setup</button>
+      <a href="/">Exit setup</a>
     </form>}
     {message && <p role="alert">{message}</p>}
   </main>;

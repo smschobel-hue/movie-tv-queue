@@ -1,4 +1,4 @@
-/* v1.0.0-rc.5 — Link to first Admin setup while the Shared Queue is unclaimed. */
+/* v1.0.0-rc.5 — Lock queue controls until first Admin setup completes. */
 /* v1.0.0-rc.4 — Compact queue and optional comments (ENH-001–010). */
 /* v1.0.0-rc.3 — 2026-11-02: approved ratings, diagnostics, enrichment and custom icons. */
 /*
@@ -56,9 +56,10 @@ export default function Home() {
   const savedName = useRef(null);
   const [nameRequired, setNameRequired] = useState(false);
   const [nameStatus, setNameStatus] = useState("");
-  const [setupAvailable, setSetupAvailable] = useState(false);
+  const [setupStatus, setSetupStatus] = useState("checking");
 
   useEffect(() => {
+    if (setupStatus !== "complete") return;
     let active = true;
     fetch("/api/profile", { cache: "no-store", signal: AbortSignal.timeout(10000) }).then(async (response) => {
       const data = await response.json();
@@ -80,7 +81,7 @@ export default function Home() {
     const timer = setInterval(refresh, 30000);
     window.addEventListener("focus", refresh);
     return () => { active = false; clearInterval(timer); window.removeEventListener("focus", refresh); };
-  }, []);
+  }, [setupStatus]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -89,13 +90,14 @@ export default function Home() {
       try {
         const response = await fetch("/api/setup", {
           cache: "no-store",
-          signal: controller.signal,
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
         });
-        if (!response.ok) return;
+        if (!response.ok) throw new Error("Unable to check Admin setup");
         const { setupAvailable } = await response.json();
-        if (!controller.signal.aborted) setSetupAvailable(setupAvailable === true);
+        if (typeof setupAvailable !== "boolean") throw new Error("Invalid Admin setup status");
+        if (!controller.signal.aborted) setSetupStatus(setupAvailable ? "required" : "complete");
       } catch {
-        // Queue use can continue if setup availability cannot be checked.
+        if (!controller.signal.aborted) setSetupStatus("error");
       }
     }
 
@@ -312,10 +314,23 @@ export default function Home() {
   const field = (item, snake, camel) => item[snake] ?? item[camel] ?? null;
   const showValue = (value) => value === null || value === undefined || value === "" ? "Not available" : value;
 
+  if (setupStatus !== "complete") {
+    return (
+      <main style={{ maxWidth: 900, margin: "0 auto", padding: "30px 20px", fontFamily: "Arial, sans-serif" }}>
+        <h1>Movie &amp; TV Queue</h1>
+        {setupStatus === "required" && <>
+          <p><a href="/setup?admin=1">Set up as Admin</a></p>
+          <p>The queue is locked until Admin setup is complete.</p>
+        </>}
+        {setupStatus === "checking" && <p role="status">Checking Admin setup…</p>}
+        {setupStatus === "error" && <p role="alert">Could not check Admin setup. <a href="/">Try again</a></p>}
+      </main>
+    );
+  }
+
   return (
     <main style={{ maxWidth: 900, margin: "0 auto", padding: "30px 20px", fontFamily: "Arial, sans-serif" }}>
       <h1>Movie &amp; TV Queue</h1>
-      {setupAvailable && <p><a href="/setup">Set up as Admin</a></p>}
       <p>Add a movie or TV series to our shared watch list.</p>
       <section style={{ background: "#f5f5f5", padding: 12, borderRadius: 10, marginBottom: 16 }}>
         <form onSubmit={handleSubmit} style={{ display: "grid", gap: 5 }}>

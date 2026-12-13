@@ -10,7 +10,8 @@ const {transform}=require('next/dist/build/swc');
 const source=await readFile(new URL('../app/page.js',import.meta.url),'utf8');
 const compiled=await transform(source,{filename:'page.js',jsc:{parser:{syntax:'ecmascript',jsx:true},transform:{react:{runtime:'automatic'}}},module:{type:'commonjs'}});
 const module={exports:{}};
-vm.runInNewContext(compiled.code,{module,exports:module.exports,require,process:{env:{NEXT_PUBLIC_BUILD_TIMESTAMP:'2026-12-03T19:15:00.000Z'}},fetch:(...args)=>globalThis.fetch(...args),AbortSignal,console,setInterval:()=>1,clearInterval(){},window:{addEventListener(){},removeEventListener(){}},document:{visibilityState:'visible'}});
+let setupResponse = () => Response.json({ setupAvailable: false });
+vm.runInNewContext(compiled.code,{module,exports:module.exports,require,process:{env:{NEXT_PUBLIC_BUILD_TIMESTAMP:'2026-12-03T19:15:00.000Z'}},fetch:(url,...args)=>url==='/api/setup'?setupResponse():globalThis.fetch(url,...args),AbortController,AbortSignal,console,setInterval:()=>1,clearInterval(){},window:{addEventListener(){},removeEventListener(){}},document:{visibilityState:'visible'}});
 const Home=module.exports.default;
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 for(const failure of ['network','http','invalid-json']) {
@@ -353,4 +354,21 @@ test('first-time users save a name before adding titles and returning users star
  assert.equal(input('user-name').props.value, 'Steve');
  assert.deepEqual(focus, ['media-title']);
  await act(async () => tree.unmount());
+});
+
+test('the title page exposes only the Admin setup link while setup is required', async () => {
+ setupResponse = () => Response.json({ setupAvailable: true });
+ const requests = [];
+ globalThis.fetch = async url => { requests.push(url); return Response.json([]); };
+ let tree;
+ try {
+  await act(async () => { tree = TestRenderer.create(React.createElement(Home)); });
+  assert.equal(tree.root.findByType('a').props.href, '/setup?admin=1');
+  assert.equal(tree.root.findAllByType('form').length, 0);
+  assert.equal(tree.root.findAllByType('input').length, 0);
+  assert.deepEqual(requests, []);
+ } finally {
+  await act(async () => tree?.unmount());
+  setupResponse = () => Response.json({ setupAvailable: false });
+ }
 });
