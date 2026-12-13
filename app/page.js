@@ -314,7 +314,29 @@ export default function Home() {
   const field = (item, snake, camel) => item[snake] ?? item[camel] ?? null;
   const showValue = (value) => value === null || value === undefined || value === "" ? "Not available" : value;
 
-  if (setupStatus !== "complete") {
+  const locked = setupStatus !== "complete";
+  const entryForm = (
+    <form onSubmit={locked ? undefined : handleSubmit} style={{ display: "grid", gap: 5 }}>
+      <label htmlFor="media-title"><strong>Movie or TV series</strong></label>
+      <input id="media-title" ref={titleInput} disabled={locked || (!canEnterTitle && !savingFirstName)} type="text" value={title} onChange={(event) => { setTitle(event.target.value); setMatches([]); }} placeholder="Enter title" maxLength={250} style={inputStyle} />
+      <label htmlFor="entry-comment"><strong>Comment (optional)</strong></label>
+      <textarea id="entry-comment" disabled={locked || !canEnterTitle} value={comment} onChange={(event) => setComment(event.target.value)} maxLength={500} rows={2} style={inputStyle} />
+      {!locked && !canEnterTitle && <div>Enter your name and save it to start adding titles.</div>}
+      <label htmlFor="user-name"><strong>Your name</strong></label>
+      <input id="user-name" ref={nameInput} disabled={locked} aria-invalid={nameRequired || undefined}
+        aria-describedby={nameRequired ? "name-required" : undefined} type="text" value={name} onChange={handleNameChange} placeholder="Enter your name" maxLength={100} style={inputStyle} />
+      {nameRequired && <div id="name-required" role="alert" style={{ color: searchWarningColor }}>
+        Enter your name to continue.
+      </div>}
+      <div style={{ display: "flex", flexWrap: "wrap" }}>
+        <button type="submit" disabled={locked || loading || savingFirstName} style={buttonStyle}>{loading || savingFirstName ? "Working..." : canEnterTitle ? "Search" : "Save name"}</button>
+        {!locked && canEnterTitle && <button type="button" disabled={loading} onClick={saveName} style={buttonStyle}>Save name</button>}
+      </div>
+      {nameStatus && <div role="status">{nameStatus}</div>}
+    </form>
+  );
+
+  if (locked) {
     return (
       <main style={{ maxWidth: 900, margin: "0 auto", padding: "30px 20px", fontFamily: "Arial, sans-serif" }}>
         <h1>Movie &amp; TV Queue</h1>
@@ -324,6 +346,9 @@ export default function Home() {
         </>}
         {setupStatus === "checking" && <p role="status">Checking Admin setup…</p>}
         {setupStatus === "error" && <p role="alert">Could not check Admin setup. <a href="/">Try again</a></p>}
+        <section aria-label="Title entry" style={{ background: "#e9e9e9", color: "#555", padding: 12, borderRadius: 10 }}>
+          {entryForm}
+        </section>
       </main>
     );
   }
@@ -333,24 +358,7 @@ export default function Home() {
       <h1>Movie &amp; TV Queue</h1>
       <p>Add a movie or TV series to our shared watch list.</p>
       <section style={{ background: "#f5f5f5", padding: 12, borderRadius: 10, marginBottom: 16 }}>
-        <form onSubmit={handleSubmit} style={{ display: "grid", gap: 5 }}>
-          <label htmlFor="media-title"><strong>Movie or TV series</strong></label>
-          <input id="media-title" ref={titleInput} disabled={!canEnterTitle && !savingFirstName} type="text" value={title} onChange={(event) => { setTitle(event.target.value); setMatches([]); }} placeholder="Enter title" maxLength={250} style={inputStyle} />
-          <label htmlFor="entry-comment"><strong>Comment (optional)</strong></label>
-          <textarea id="entry-comment" disabled={!canEnterTitle} value={comment} onChange={(event) => setComment(event.target.value)} maxLength={500} rows={2} style={inputStyle} />
-          {!canEnterTitle && <div>Enter your name and save it to start adding titles.</div>}
-          <label htmlFor="user-name"><strong>Your name</strong></label>
-          <input id="user-name" ref={nameInput} aria-invalid={nameRequired || undefined}
-            aria-describedby={nameRequired ? "name-required" : undefined} type="text" value={name} onChange={handleNameChange} placeholder="Enter your name" maxLength={100} style={inputStyle} />
-          {nameRequired && <div id="name-required" role="alert" style={{ color: searchWarningColor }}>
-            Enter your name to continue.
-          </div>}
-          <div style={{ display: "flex", flexWrap: "wrap" }}>
-            <button type="submit" disabled={loading || savingFirstName} style={buttonStyle}>{loading || savingFirstName ? "Working..." : canEnterTitle ? "Search" : "Save name"}</button>
-            {canEnterTitle && <button type="button" disabled={loading} onClick={saveName} style={buttonStyle}>Save name</button>}
-          </div>
-          {nameStatus && <div role="status">{nameStatus}</div>}
-        </form>
+        {entryForm}
         {message && <p role="status" style={{ fontWeight: "bold", color: message.text ? searchWarningColor : undefined }}>
           {message.text ?? message}
         </p>}

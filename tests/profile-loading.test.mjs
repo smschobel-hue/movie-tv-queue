@@ -356,7 +356,7 @@ test('first-time users save a name before adding titles and returning users star
  await act(async () => tree.unmount());
 });
 
-test('the title page exposes only the Admin setup link while setup is required', async () => {
+test('the title page shows the disabled entry form while setup is required', async () => {
  setupResponse = () => Response.json({ setupAvailable: true });
  const requests = [];
  globalThis.fetch = async url => { requests.push(url); return Response.json([]); };
@@ -364,8 +364,12 @@ test('the title page exposes only the Admin setup link while setup is required',
  try {
   await act(async () => { tree = TestRenderer.create(React.createElement(Home)); });
   assert.equal(tree.root.findByType('a').props.href, '/setup?admin=1');
-  assert.equal(tree.root.findAllByType('form').length, 0);
-  assert.equal(tree.root.findAllByType('input').length, 0);
+  assert.equal(tree.root.findByType('form').props.onSubmit, undefined);
+  for (const id of ['media-title', 'entry-comment', 'user-name']) {
+   assert.equal(tree.root.findByProps({ id }).props.disabled, true);
+  }
+  assert.equal(tree.root.findByType('button').props.disabled, true);
+  assert.equal(tree.root.findAllByProps({ id: 'saved-search' }).length, 0);
   assert.deepEqual(requests, []);
  } finally {
   await act(async () => tree?.unmount());
