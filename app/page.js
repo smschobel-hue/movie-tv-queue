@@ -361,7 +361,8 @@ export default function Home() {
   );
 
   const installPrompt = showInstallPrompt && (
-    <p>Tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>. Turn on{" "}
+    <p>Tap <strong>Share</strong> (the square with an upward arrow), then <strong>Add to Home Screen</strong>.
+      If you don’t see that option, open the page in Safari using the compass icon and try again. Turn on{" "}
       <strong>Open as Web App</strong>, tap <strong>Add</strong>, and open the new icon.</p>
   );
 
