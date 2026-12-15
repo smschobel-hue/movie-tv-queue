@@ -23,6 +23,26 @@ function Role({ value, change }) {
   </select>;
 }
 
+function invitationLink(token) {
+  const url = new URL("/", window.location.origin);
+  url.searchParams.set("invite", token);
+  return url.href;
+}
+
+function draftLink(address, token) {
+  const subject = "Movie TV Queue member invitation";
+  return "mailto:" + encodeURIComponent(address) + "?" +
+    new URLSearchParams({ subject, body: "Join Movie & TV Queue using your invited email address.\n\n" +
+      invitationLink(token) }).toString().replaceAll("+", "%20");
+}
+
+function sendHistory(item) {
+  const times = item.sent_at || [];
+  if (!times.length) return "Pending send confirmation";
+  return times.map((time, index) => (index ? "Resend" : "Send") +
+    " confirmed " + new Date(time).toLocaleString()).join(" · ");
+}
+
 export function AdminPanel() {
   const [open, setOpen] = useState(false);
   const [list, setList] = useState(null);
@@ -31,27 +51,31 @@ export function AdminPanel() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
-  async function update(action, target, access) {
+  async function update(action, target, access, token) {
     if (busy) return;
     setBusy(true);
     setMessage("");
     try {
       if (action) {
-        await request("/api/members", { action, target, role: access });
+        const result = await request("/api/members", { action, target, role: access, token });
         if (action === "transfer") return window.location.reload();
-        if (action === "invite") setEmail("");
-        setMessage(action === "invite" ? "Invitation ready. Share the link below with your guest." : "Access updated.");
+        if (action === "invite") {
+          setEmail("");
+          setMessage("Invitation added. Send the email draft, then confirm the send here.");
+          window.location.href = draftLink(target.trim(), result.invitation.token);
+        } else {
+          setMessage(action === "sent" ? "Send confirmation recorded." : "Access updated.");
+        }
       }
       setList(await request("/api/members"));
     } catch (error) {
-      setList(null);
       setMessage(error.message);
     } finally { setBusy(false); }
   }
 
-  async function share(address) {
-    const url = window.location.origin + "/";
-    const text = "Join Movie & TV Queue. Open the link, install the app and sign in with " + address + ".";
+  async function share(address, token) {
+    const url = invitationLink(token);
+    const text = "Join Movie & TV Queue. Open the link and sign in with " + address + ".";
     try {
       if (navigator.share) await navigator.share({ text, url });
       else {
@@ -77,22 +101,27 @@ export function AdminPanel() {
         <input required type="email" aria-label="Guest email" placeholder="Guest email" style={{ ...control, minWidth: 0, flex: "1 1 210px" }}
           value={email} onChange={e => setEmail(e.target.value)} />
         <Role value={role} change={setRole} />
-        <button style={control} disabled={busy}>Create invitation</button>
+        <button style={control} disabled={busy}>Add member and open email draft</button>
       </form>
       <p>Read-Only members can browse and search. Editors can also add and remove titles and manage comments.</p>
-      <p>Share each invitation within seven days. Only the invited email address can accept it.</p>
+      <p>Send the draft in Mail and then confirm it here. Only the invited email address can accept the invitation.</p>
       <div role="status">{busy ? "Updating…" : message}</div>
       {list?.invitations.length > 0 && <h3>Pending invitations</h3>}
       {list?.invitations.map(item => <div key={item.email} style={row}>
-        <span style={{ overflowWrap: "anywhere" }}>{item.email} · {labels[item.role]} · Expires {new Date(item.expires_at).toLocaleDateString()}</span>
-        <button style={control} onClick={() => share(item.email)}>Share invitation</button>
+        <span style={{ overflowWrap: "anywhere" }}>{item.email} · {labels[item.role]} · {item.expired ? "Expired" : "Expires " + new Date(item.expires_at).toLocaleDateString()} · {sendHistory(item)}</span>
+        <a style={control} href={draftLink(item.email, item.token)}
+          onClick={() => setMessage("Send the email draft, then confirm the send here.")}>
+          {item.sent_at.length ? "Resend invitation" : "Open email draft"}</a>
+        <button style={control} onClick={() => share(item.email, item.token)}>Share or copy link</button>
+        <button style={control} disabled={busy} onClick={() => update("sent", item.email, null, item.token)}>
+          {item.sent_at.length ? "Confirm resend" : "Confirm sent"}</button>
         <button style={control} disabled={busy} onClick={() => {
-          if (confirm("Cancel the invitation for " + item.email + "?")) update("cancel", item.email);
+          if (confirm("Cancel the invitation for " + item.email + "?")) update("cancel", item.email, null, item.token);
         }}>Cancel invitation</button>
       </div>)}
       {list && <h3>Members</h3>}
       {list?.members.map(item => <div key={item.id} style={row}>
-        <span style={{ overflowWrap: "anywhere" }}><strong>{item.name}</strong> {item.email}</span>
+        <span style={{ overflowWrap: "anywhere" }}><strong>{item.name}</strong> {item.email}{item.accepted_at && <> · First signed in {new Date(item.accepted_at).toLocaleString()} · {sendHistory(item)}</>}</span>
         {item.role === "admin" ? "Admin" : <>
           <Role value={item.role} change={value => update("change", item.id, value)} />
           <button style={control} disabled={busy} onClick={() => {
@@ -107,7 +136,7 @@ export function AdminPanel() {
   </>;
 }
 
-export function SignIn({ suggestedName, verified }) {
+export function SignIn({ suggestedName, verified, invitation }) {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [name, setName] = useState(suggestedName);
@@ -135,9 +164,10 @@ export function SignIn({ suggestedName, verified }) {
           await request("/api/auth/sign-in/email-otp", { email: email.trim(), otp: code.trim() });
           localStorage.removeItem("queuePendingEmail");
         } else {
-          await request("/api/members", { action: "join", target: name });
+          await request("/api/members", { action: "join", target: name, token: invitation });
         }
-        window.location.reload();
+        if (step === "join") window.location.replace("/");
+        else window.location.reload();
       }
     } catch (error) { setMessage(error.message); }
     finally { setBusy(false); }
@@ -149,8 +179,9 @@ export function SignIn({ suggestedName, verified }) {
     <form style={row} onSubmit={submit}>
       {step === "email" && <label>Email address <input style={control} required type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} /></label>}
       {step === "code" && <label>Email verification code <input style={control} required inputMode="numeric" pattern="[0-9]{6}" autoComplete="one-time-code" value={code} onChange={e => setCode(e.target.value)} /></label>}
-      {step === "join" && <label>Display name <input style={control} required maxLength={100} value={name} onChange={e => setName(e.target.value)} /></label>}
-      <button style={control} disabled={busy}>{step === "email" ? "Send email code" : step === "code" ? "Verify email" : "Join queue"}</button>
+      {step === "join" && invitation && <label>Display name <input style={control} required maxLength={100} value={name} onChange={e => setName(e.target.value)} /></label>}
+      {step === "join" && !invitation && <p>Open your invitation email and follow its link to join.</p>}
+      {(step !== "join" || invitation) && <button style={control} disabled={busy}>{step === "email" ? "Send email code" : step === "code" ? "Verify email" : "Join queue"}</button>}
     </form>
     {step !== "email" && <button style={control} disabled={busy} onClick={() => {
       localStorage.removeItem("queuePendingEmail");

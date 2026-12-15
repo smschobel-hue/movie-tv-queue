@@ -63,6 +63,26 @@ export default function Home() {
   const [setupStatus, setSetupStatus] = useState("checking");
   const [resumeSetup, setResumeSetup] = useState(false);
   const [showInstallPrompt, setShowInstallPrompt] = useState(false);
+  const [invitation, setInvitation] = useState(null);
+  const [invitationStatus, setInvitationStatus] = useState("checking");
+
+  useEffect(() => {
+    const token = new URLSearchParams(window.location.search).get("invite");
+    if (token === null) return;
+    setInvitation(token);
+    const controller = new AbortController();
+    fetch("/api/members?invite=" + encodeURIComponent(token), { signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) throw new Error("Could not check the invitation");
+        const { valid } = await response.json();
+        setInvitationStatus(valid ? "valid" : "invalid");
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setInvitationStatus("error");
+      });
+    return () => controller.abort();
+  }, []);
+
 
   useEffect(() => {
     const isAppleMobile = /iPad|iPhone|iPod/.test(navigator.userAgent)
@@ -361,17 +381,33 @@ export default function Home() {
   );
 
   const installPrompt = showInstallPrompt && (
-    <p>Tap <strong>Share</strong> (the square with an upward arrow), then <strong>Add to Home Screen</strong>.
-      If you don’t see that option, open the page in Safari using the compass icon and try again. Turn on{" "}
+    <p>Tap <svg aria-label="Share icon" role="img" width="18" height="20" viewBox="0 0 24 24"
+      fill="none" stroke="currentColor" strokeWidth="1.7" style={{ verticalAlign: "middle" }}>
+      <path d="M8 7h-4v15h16V7h-4M12 16V2m-4 4 4-4 4 4" />
+    </svg> <strong>Share</strong>, then <strong>Add to Home Screen</strong>.
+      If the option is missing, open in <svg aria-label="Safari compass icon" role="img" width="20" height="20"
+        viewBox="0 0 24 24" style={{ verticalAlign: "middle" }}>
+        <circle cx="12" cy="12" r="10" fill="#1677d2" />
+        <path d="m7 17 3-7 4 4Z" fill="white" /><path d="m17 7-3 7-4-4Z" fill="#ff443b" />
+      </svg> <strong>Safari</strong> and try again. Turn on{" "}
       <strong>Open as Web App</strong>, tap <strong>Add</strong>, and open the new icon.</p>
   );
+
+  if (invitation !== null && invitationStatus !== "valid") {
+    return <main style={{ maxWidth: 640, margin: "0 auto", padding: 20, fontFamily: "Arial, sans-serif" }}>
+      <h1>Movie &amp; TV Queue</h1>
+      <p role="status">{invitationStatus === "checking" ? "Checking invitation…"
+        : invitationStatus === "invalid" ? "This invitation is invalid, expired, canceled, or already used. Ask your Admin for a new link."
+        : "Could not check this invitation. Reload to try again."}</p>
+    </main>;
+  }
 
   if (!locked && !canEdit && role !== "viewer") {
     return <main style={{ maxWidth: 640, margin: "0 auto", padding: 20, fontFamily: "Arial, sans-serif" }}>
       <h1>Movie &amp; TV Queue</h1>
       {role === "error" ? <p>Queue unavailable. <a href="/">Try again</a></p>
         : role === "checking" || !profileReady ? <p>Checking membership…</p>
-        : installPrompt || <SignIn suggestedName={name} verified={role === "unassigned"} />}
+        : <>{!invitation && installPrompt}<SignIn suggestedName={name} verified={role === "unassigned"} invitation={invitation} /></>}
     </main>;
   }
 
